@@ -308,7 +308,7 @@ const TOOLS_I18N = {
     { category: 'Design & Media', tools: [
       { icon: 'screenshot', name: 'Screenshot', desc: 'Capture → annotate → pin → history' },
       { icon: 'color', name: 'Color Tool', desc: 'Picker, converter, palette generator' },
-      { icon: 'imgcompress', name: 'Image Compress', desc: 'Compress & resize — max W×H, exact size, percent' },
+      { icon: 'imgcompress', name: 'Image Compress', desc: 'Compress & resize — max W×H, exact size, percent, aspect lock' },
       { icon: 'imgconvert', name: 'Image Convert', desc: 'PNG ↔ JPG ↔ WebP ↔ ICO' },
       { icon: 'watermark', name: 'Image Watermark', desc: 'Text / logo / timestamp, tiling & batch' },
       { icon: 'qrcode', name: 'QR Code', desc: 'Generate from text/URL, decode' },
@@ -346,7 +346,7 @@ const TOOLS_I18N = {
     { category: '设计与图像', tools: [
       { icon: 'screenshot', name: '截图', desc: '截图 → 标注 → 置顶预览 → 历史记录' },
       { icon: 'color', name: '颜色工具', desc: '屏幕取色、格式转换、调色板' },
-      { icon: 'imgcompress', name: '图片压缩', desc: '压缩与缩放：最大宽高/精确尺寸/百分比' },
+      { icon: 'imgcompress', name: '图片压缩', desc: '压缩与缩放：最大宽高/精确尺寸/百分比，锁定比例' },
       { icon: 'imgconvert', name: '图片转换', desc: 'PNG ↔ JPG ↔ WebP ↔ ICO' },
       { icon: 'watermark', name: '图片水印', desc: '文字/Logo/时间戳，平铺与批量导出' },
       { icon: 'qrcode', name: '二维码', desc: '文本/URL 生成，图片解码' },

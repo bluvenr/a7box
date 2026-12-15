@@ -94,7 +94,7 @@ In an era where every app wants your data, A7Box respects a simple principle: **
 |------|-------------|
 | **Screenshot** | Region capture with annotation, inline editing, pin preview, and session history |
 | **Color Tool** | Screen color picker, format converter, and palette generator |
-| **Image Compress** | Browser-side compression with resize (max W×H / exact size / percent), quality and format control |
+| **Image Compress** | Browser-side compression with resize (max W×H / exact size / percent, aspect lock), quality and format control |
 | **Image Convert** | Convert between PNG, JPG, WebP and ICO formats |
 | **Image Watermark** | Add text, logo or timestamp watermarks with tiling, rotation & batch export |
 | **QR Code** | Generate QR codes from text/URL and decode from images |

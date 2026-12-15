@@ -10,6 +10,7 @@ mod http_service;
 mod p2p;
 mod registry;
 mod color_picker;
+mod screen;
 mod screenshot;
 mod shortcut_handler;
 mod state;

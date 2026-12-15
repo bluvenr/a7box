@@ -1,15 +1,15 @@
 // A7Box Screenshot Module
-// Captures full-screen and region screenshots using the screenshots crate
+// Captures full-screen and region screenshots using xcap (via the screen adapter)
 
 use chrono::Local;
-use screenshots::image::ImageFormat;
-use screenshots::Screen;
+use image::ImageFormat;
+use crate::screen::Screen;
 use std::fs;
 use std::io::Cursor;
 use std::path::PathBuf;
 
-// Re-export image types from screenshots' bundled image crate
-type RgbaImage = screenshots::image::RgbaImage;
+// Re-export image types from the bundled image crate
+type RgbaImage = image::RgbaImage;
 
 /// Capture info returned to frontend
 #[derive(serde::Serialize)]
@@ -93,11 +93,11 @@ pub fn capture_region(x: i32, y: i32, width: u32, height: u32) -> Result<Capture
     // Use actual image-to-display ratio instead of scale_factor cast to avoid
     // truncation errors with fractional scaling (e.g. 1.5x → 1 as u32).
     let (img_w, img_h) = (full_img.width() as f64, full_img.height() as f64);
-    let (disp_w, disp_h) = (screen.display_info.width as f64, screen.display_info.height as f64);
+    let (disp_w, disp_h) = (screen.width as f64, screen.height as f64);
     let scale_x = if disp_w > 0.0 { img_w / disp_w } else { 1.0 };
     let scale_y = if disp_h > 0.0 { img_h / disp_h } else { 1.0 };
-    let crop_x = (((x - screen.display_info.x).max(0) as f64) * scale_x).round() as u32;
-    let crop_y = (((y - screen.display_info.y).max(0) as f64) * scale_y).round() as u32;
+    let crop_x = (((x - screen.x).max(0) as f64) * scale_x).round() as u32;
+    let crop_y = (((y - screen.y).max(0) as f64) * scale_y).round() as u32;
     let crop_w = (width as f64 * scale_x).round() as u32;
     let crop_h = (height as f64 * scale_y).round() as u32;
 
@@ -147,12 +147,12 @@ pub fn get_monitors() -> Result<Vec<MonitorInfo>, String> {
     Ok(screens
         .iter()
         .map(|s| MonitorInfo {
-            id: s.display_info.id,
-            width: s.display_info.width,
-            height: s.display_info.height,
-            x: s.display_info.x,
-            y: s.display_info.y,
-            scale: s.display_info.scale_factor,
+            id: s.id,
+            width: s.width,
+            height: s.height,
+            x: s.x,
+            y: s.y,
+            scale: s.scale_factor,
         })
         .collect())
 }
@@ -176,7 +176,7 @@ fn crop_image(img: &RgbaImage, x: u32, y: u32, width: u32, height: u32) -> Resul
     if w == 0 || h == 0 {
         return Err("Crop region is empty".to_string());
     }
-    let dynamic = screenshots::image::DynamicImage::ImageRgba8(img.clone());
+    let dynamic = image::DynamicImage::ImageRgba8(img.clone());
     Ok(dynamic.crop_imm(x, y, w, h).into_rgba8())
 }
 
@@ -191,7 +191,7 @@ pub fn capture_region_to_base64(x: i32, y: i32, width: u32, height: u32) -> Resu
     }
 
     let screen = Screen::from_point(x, y)
-        .unwrap_or(screens[0]);
+        .unwrap_or_else(|_| screens[0].clone());
 
     let full_img = screen
         .capture()
@@ -201,11 +201,11 @@ pub fn capture_region_to_base64(x: i32, y: i32, width: u32, height: u32) -> Resu
     // Use actual image-to-display ratio instead of scale_factor cast to avoid
     // truncation errors with fractional scaling (e.g. 1.5x → 1 as u32).
     let (img_w, img_h) = (full_img.width() as f64, full_img.height() as f64);
-    let (disp_w, disp_h) = (screen.display_info.width as f64, screen.display_info.height as f64);
+    let (disp_w, disp_h) = (screen.width as f64, screen.height as f64);
     let scale_x = if disp_w > 0.0 { img_w / disp_w } else { 1.0 };
     let scale_y = if disp_h > 0.0 { img_h / disp_h } else { 1.0 };
-    let crop_x = (((x - screen.display_info.x).max(0) as f64) * scale_x).round() as u32;
-    let crop_y = (((y - screen.display_info.y).max(0) as f64) * scale_y).round() as u32;
+    let crop_x = (((x - screen.x).max(0) as f64) * scale_x).round() as u32;
+    let crop_y = (((y - screen.y).max(0) as f64) * scale_y).round() as u32;
     let crop_w = (width as f64 * scale_x).round() as u32;
     let crop_h = (height as f64 * scale_y).round() as u32;
 
@@ -232,10 +232,10 @@ pub fn capture_region_to_base64(x: i32, y: i32, width: u32, height: u32) -> Resu
     }
 
     let screen = Screen::from_point(x, y)
-        .unwrap_or(screens[0]);
+        .unwrap_or_else(|_| screens[0].clone());
 
-    let rel_x = x - screen.display_info.x;
-    let rel_y = y - screen.display_info.y;
+    let rel_x = x - screen.x;
+    let rel_y = y - screen.y;
 
     let img = screen
         .capture_area(rel_x, rel_y, width, height)
@@ -288,7 +288,7 @@ pub fn scan_screenshot_history(limit: usize) -> Result<Vec<CaptureResult>, Strin
 
 /// Read PNG dimensions from file header (without loading full image)
 fn read_png_dimensions(path: &PathBuf) -> Option<(u32, u32)> {
-    let img = screenshots::image::open(path).ok()?;
+    let img = image::open(path).ok()?;
     Some((img.width(), img.height()))
 }
 
@@ -310,7 +310,7 @@ pub fn save_base64_image(data: String, filename_prefix: &str) -> Result<CaptureR
         .map_err(|e| format!("Failed to decode base64: {}", e))?;
 
     // Read image dimensions from PNG header
-    let img = screenshots::image::load_from_memory_with_format(&bytes, screenshots::image::ImageFormat::Png)
+    let img = image::load_from_memory_with_format(&bytes, ImageFormat::Png)
         .map_err(|e| format!("Failed to read image: {}", e))?;
 
     fs::write(&filepath, &bytes).map_err(|e| format!("Failed to write file: {}", e))?;

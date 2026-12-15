@@ -245,7 +245,7 @@ fn register_screenshot_events(app: &tauri::App) {
                 let _ = main.hide();
             }
 
-            let screens = screenshots::Screen::all().unwrap_or_default();
+            let screens = crate::screen::Screen::all().unwrap_or_default();
             let (vx, vy, vw, vh) = if screens.is_empty() {
                 (0, 0, 1920u32, 1080u32)
             } else {
@@ -254,11 +254,10 @@ fn register_screenshot_events(app: &tauri::App) {
                 let mut max_x = i32::MIN;
                 let mut max_y = i32::MIN;
                 for s in &screens {
-                    let di = &s.display_info;
-                    min_x = min_x.min(di.x);
-                    min_y = min_y.min(di.y);
-                    max_x = max_x.max(di.x + di.width as i32);
-                    max_y = max_y.max(di.y + di.height as i32);
+                    min_x = min_x.min(s.x);
+                    min_y = min_y.min(s.y);
+                    max_x = max_x.max(s.x + s.width as i32);
+                    max_y = max_y.max(s.y + s.height as i32);
                 }
                 (min_x, min_y, (max_x - min_x) as u32, (max_y - min_y) as u32)
             };
@@ -390,7 +389,7 @@ fn register_screenshot_events(app: &tauri::App) {
                             }
 
                             use tauri::{WebviewUrl, WebviewWindowBuilder};
-                            let screens = screenshots::Screen::all().unwrap_or_default();
+                            let screens = crate::screen::Screen::all().unwrap_or_default();
                             let (vx, vy, vw, vh) = if screens.is_empty() {
                                 (0, 0, 1920u32, 1080u32)
                             } else {
@@ -399,11 +398,10 @@ fn register_screenshot_events(app: &tauri::App) {
                                 let mut max_x = i32::MIN;
                                 let mut max_y = i32::MIN;
                                 for s in &screens {
-                                    let di = &s.display_info;
-                                    min_x = min_x.min(di.x);
-                                    min_y = min_y.min(di.y);
-                                    max_x = max_x.max(di.x + di.width as i32);
-                                    max_y = max_y.max(di.y + di.height as i32);
+                                    min_x = min_x.min(s.x);
+                                    min_y = min_y.min(s.y);
+                                    max_x = max_x.max(s.x + s.width as i32);
+                                    max_y = max_y.max(s.y + s.height as i32);
                                 }
                                 (min_x, min_y, (max_x - min_x) as u32, (max_y - min_y) as u32)
                             };

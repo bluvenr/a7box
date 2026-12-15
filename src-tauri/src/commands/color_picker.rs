@@ -40,7 +40,7 @@ pub fn start_screen_pick(app: AppHandle, page_mode: Option<bool>) -> Result<(), 
         let _ = existing.close();
     }
 
-    let screens = screenshots::Screen::all().unwrap_or_default();
+    let screens = crate::screen::Screen::all().unwrap_or_default();
     let (vx, vy, vw, vh) = if screens.is_empty() {
         (0, 0, 1920u32, 1080u32)
     } else {
@@ -49,11 +49,10 @@ pub fn start_screen_pick(app: AppHandle, page_mode: Option<bool>) -> Result<(), 
         let mut max_x = i32::MIN;
         let mut max_y = i32::MIN;
         for s in &screens {
-            let di = &s.display_info;
-            min_x = min_x.min(di.x);
-            min_y = min_y.min(di.y);
-            max_x = max_x.max(di.x + di.width as i32);
-            max_y = max_y.max(di.y + di.height as i32);
+            min_x = min_x.min(s.x);
+            min_y = min_y.min(s.y);
+            max_x = max_x.max(s.x + s.width as i32);
+            max_y = max_y.max(s.y + s.height as i32);
         }
         (min_x, min_y, (max_x - min_x) as u32, (max_y - min_y) as u32)
     };
@@ -125,14 +124,13 @@ pub fn start_screen_pick(app: AppHandle, page_mode: Option<bool>) -> Result<(), 
                 }
 
                 if x != last_x || y != last_y {
-                    let scale = screenshots::Screen::all()
+                    let scale = crate::screen::Screen::all()
                         .ok()
                         .and_then(|screens| {
                             screens.iter().find(|s| {
-                                let di = &s.display_info;
-                                x >= di.x && x < di.x + di.width as i32
-                                    && y >= di.y && y < di.y + di.height as i32
-                            }).map(|s| s.display_info.scale_factor as f64)
+                                x >= s.x && x < s.x + s.width as i32
+                                    && y >= s.y && y < s.y + s.height as i32
+                            }).map(|s| s.scale_factor as f64)
                         })
                         .unwrap_or(1.0);
 
@@ -144,21 +142,20 @@ pub fn start_screen_pick(app: AppHandle, page_mode: Option<bool>) -> Result<(), 
                     last_x = x;
                     last_y = y;
 
-                    if let Ok(screens) = screenshots::Screen::all() {
+                    if let Ok(screens) = crate::screen::Screen::all() {
                         let half = MAG_SIZE / 2;
                         if let Some(screen) = screens.iter().find(|s| {
-                            let di = &s.display_info;
-                            x >= di.x && x < di.x + di.width as i32
-                                && y >= di.y && y < di.y + di.height as i32
+                            x >= s.x && x < s.x + s.width as i32
+                                && y >= s.y && y < s.y + s.height as i32
                         }).or(screens.first()) {
-                            let sx = screen.display_info.x;
-                            let sy = screen.display_info.y;
-                            let sw = screen.display_info.width as i32;
-                            let sh = screen.display_info.height as i32;
+                            let sx = screen.x;
+                            let sy = screen.y;
+                            let sw = screen.width as i32;
+                            let sh = screen.height as i32;
                             // On macOS: capture_area takes logical-point coords but returns
                             // physical-pixel images. Convert cursor offset to physical pixels
                             // so the magnifier centers correctly on Retina displays.
-                            let scale = (screen.display_info.scale_factor as f64).max(1.0);
+                            let scale = (screen.scale_factor as f64).max(1.0);
                             let cursor_phys_x = ((x - sx) as f64 * scale).round() as i32;
                             let cursor_phys_y = ((y - sy) as f64 * scale).round() as i32;
                             let phys_w = (sw as f64 * scale).round() as i32;

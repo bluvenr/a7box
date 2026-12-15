@@ -128,8 +128,8 @@ pub fn clear_session_captures() -> bool {
 /// Read a temp screenshot file, resize to thumbnail, and return as base64 data URL.
 #[tauri::command]
 pub fn read_capture_thumbnail(path: String) -> Result<String, String> {
-    use screenshots::image::imageops::FilterType;
-    let img = screenshots::image::open(&path)
+    use image::imageops::FilterType;
+    let img = image::open(&path)
         .map_err(|e| format!("Failed to open image: {}", e))?;
     let (w, h) = (img.width(), img.height());
     let (tw, th) = if w > 320 {
@@ -139,7 +139,7 @@ pub fn read_capture_thumbnail(path: String) -> Result<String, String> {
     };
     let thumb = img.resize_exact(tw, th, FilterType::Triangle);
     let mut cursor = std::io::Cursor::new(Vec::new());
-    thumb.write_to(&mut cursor, screenshots::image::ImageFormat::Png)
+    thumb.write_to(&mut cursor, image::ImageFormat::Png)
         .map_err(|e| format!("Failed to encode thumbnail: {}", e))?;
     let buf = cursor.into_inner();
     let b64 = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &buf);

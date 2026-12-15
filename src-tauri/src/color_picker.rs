@@ -1,10 +1,10 @@
 // A7Box Color Picker Module
 // Cross-platform pixel color picking at cursor position.
-// Windows: Win32 GetCursorPos + screenshots crate
-// macOS:   CoreGraphics CGEvent + screenshots crate
-// Linux:   dlopen libX11 + XQueryPointer + screenshots crate
+// Windows: Win32 GetCursorPos + xcap (screen adapter)
+// macOS:   CoreGraphics CGEvent + xcap (screen adapter)
+// Linux:   dlopen libX11 + XQueryPointer + xcap (screen adapter)
 
-use screenshots::Screen;
+use crate::screen::Screen;
 
 // ── Platform: get cursor position ──
 
@@ -124,7 +124,7 @@ fn get_cursor_position() -> Result<(i32, i32), String> {
     }
 }
 
-// ── Capture pixel color at given position using screenshots crate ──
+// ── Capture pixel color at given position using xcap (screen adapter) ──
 
 pub fn capture_pixel_color(x: i32, y: i32) -> Result<String, String> {
     let screens = Screen::all().map_err(|e| format!("Failed to get screens: {}", e))?;
@@ -136,17 +136,16 @@ pub fn capture_pixel_color(x: i32, y: i32) -> Result<String, String> {
     let screen = screens
         .iter()
         .find(|s| {
-            let di = &s.display_info;
-            x >= di.x
-                && x < di.x + di.width as i32
-                && y >= di.y
-                && y < di.y + di.height as i32
+            x >= s.x
+                && x < s.x + s.width as i32
+                && y >= s.y
+                && y < s.y + s.height as i32
         })
         .unwrap_or(&screens[0]);
 
     // Capture 1×1 pixel area at cursor position (coordinates relative to screen origin)
-    let rel_x = x - screen.display_info.x;
-    let rel_y = y - screen.display_info.y;
+    let rel_x = x - screen.x;
+    let rel_y = y - screen.y;
     let img = screen
         .capture_area(rel_x, rel_y, 1, 1)
         .map_err(|e| format!("Failed to capture pixel: {}", e))?;

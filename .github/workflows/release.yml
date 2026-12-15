@@ -120,7 +120,7 @@ jobs:
             target: 'aarch64-apple-darwin'    # Apple Silicon (native)
           - platform: 'macos-latest'
             target: 'x86_64-apple-darwin'     # Intel (cross-compile on ARM runner)
-          - platform: 'ubuntu-22.04'
+          - platform: 'ubuntu-24.04'
           - platform: 'windows-latest'
 
     runs-on: ${{ matrix.platform }}
@@ -163,7 +163,7 @@ jobs:
           security list-keychain -d user -s $KEYCHAIN_PATH
 
       - name: Install Linux dependencies
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.platform == 'ubuntu-24.04'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -172,7 +172,15 @@ jobs:
             librsvg2-dev \
             patchelf \
             libxdo-dev \
-            libssl-dev
+            libssl-dev \
+            pkg-config \
+            libclang-dev \
+            libxcb1-dev \
+            libxrandr-dev \
+            libdbus-1-dev \
+            libpipewire-0.3-dev \
+            libwayland-dev \
+            libegl-dev
 
       - name: Install frontend dependencies
         run: npm ci

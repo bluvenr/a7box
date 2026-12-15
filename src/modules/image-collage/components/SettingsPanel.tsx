@@ -207,9 +207,35 @@ export function SettingsPanel({ settings, onPatch, imageCount, layout, onExport,
               <SliderRow label={ui('stitchGapLabel', 'Gap')} value={s.stitchGap} min={0} max={100} onChange={(v) => onPatch({ stitchGap: v })} />
               <SliderRow label={ui('stitchMarginLabel', 'Margin')} value={s.stitchMargin} min={0} max={100} onChange={(v) => onPatch({ stitchMargin: v })} />
             </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-text-muted">
+
+            {/* Optional output cap — full resolution by default */}
+            <label className="mt-3 flex cursor-pointer items-center gap-1.5 text-xs text-text-secondary">
+              <input
+                type="checkbox"
+                checked={s.stitchLimit}
+                onChange={(e) => onPatch({ stitchLimit: e.target.checked })}
+              />
+              {ui('stitchLimitLabel', 'Limit output long edge')}
+            </label>
+            {s.stitchLimit && (
+              <div className="mt-2 flex items-center gap-2">
+                <label className="w-14 shrink-0 text-xs text-text-secondary">{ui('longEdgeLabel', 'Long edge')}</label>
+                <input
+                  type="number" min={256} max={16384} step={128} value={s.longEdge}
+                  onChange={(e) => onPatch({ longEdge: Math.max(256, Math.min(16384, parseInt(e.target.value) || 256)) })}
+                  className={numCls}
+                />
+                <span className="text-xs text-text-muted">px</span>
+              </div>
+            )}
+            <p className="mt-2 text-[11px] leading-relaxed text-text-muted">
               {ui('stitchHint', 'Images are scaled to a common edge without upscaling — gap 0 gives a truly seamless strip.')}
             </p>
+            {s.stitchLimit && (
+              <p className="mt-1 text-[11px] leading-relaxed text-text-muted">
+                {ui('stitchLimitHint', 'Shrinks only — never upscales beyond the original resolution.')}
+              </p>
+            )}
           </>
         )}
 

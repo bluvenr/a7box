@@ -176,3 +176,43 @@ describe('seamless stitch', () => {
     expect(layout.canvasH).toBe(300)
   })
 })
+
+describe('stitch output limit', () => {
+  const pair = [img(800, 600), img(400, 800)] // base strip: 400 × 1100
+
+  it('caps the long edge by shrinking the whole strip seamlessly', () => {
+    const layout = computeLayout(pair, s({ mode: 'stitch', stitchLimit: true, longEdge: 550 }))!
+    expect(layout.canvasW).toBe(200)
+    expect(layout.canvasH).toBe(550)
+    expect(layout.cells[0]).toEqual({ x: 0, y: 0, w: 200, h: 150, imageIndex: 0 })
+    expect(layout.cells[1]).toEqual({ x: 0, y: 150, w: 200, h: 400, imageIndex: 1 })
+  })
+
+  it('never upscales when the cap exceeds the base size', () => {
+    const layout = computeLayout(pair, s({ mode: 'stitch', stitchLimit: true, longEdge: 4096 }))!
+    expect(layout.canvasW).toBe(400)
+    expect(layout.canvasH).toBe(1100)
+  })
+
+  it('is opt-in: full resolution by default even with a small longEdge', () => {
+    const layout = computeLayout(pair, s({ mode: 'stitch', stitchLimit: false, longEdge: 550 }))!
+    expect(layout.canvasH).toBe(1100)
+  })
+
+  it('horizontal mirrors the cap', () => {
+    const layout = computeLayout(pair, s({ mode: 'stitch', direction: 'horizontal', stitchLimit: true, longEdge: 550 }))!
+    expect(layout.canvasW).toBe(550)
+    expect(layout.canvasH).toBe(300)
+    expect(layout.cells[0]).toEqual({ x: 0, y: 0, w: 400, h: 300, imageIndex: 0 })
+    expect(layout.cells[1]).toEqual({ x: 400, y: 0, w: 150, h: 300, imageIndex: 1 })
+  })
+
+  it('scales gap and margin with the strip and keeps cells seamlessly tiled', () => {
+    const layout = computeLayout(pair, s({ mode: 'stitch', stitchLimit: true, longEdge: 550, stitchGap: 10, stitchMargin: 5 }))!
+    // base long edge 1120 → scale 550/1120; edge 196, gap 5, margin 2
+    expect(layout.canvasW).toBe(200)
+    expect(layout.cells[0]).toEqual({ x: 2, y: 2, w: 196, h: 147, imageIndex: 0 })
+    expect(layout.cells[1].y).toBe(layout.cells[0].y + layout.cells[0].h + 5) // exact tiling, no rounding seam
+    expect(layout.canvasH).toBe(layout.cells[1].y + layout.cells[1].h + 2)
+  })
+})

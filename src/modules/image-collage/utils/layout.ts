@@ -139,32 +139,45 @@ function computeGridLayout(images: CollageImage[], s: CollageSettings): CollageL
 /** Stitch mode: seamless vertical/horizontal strip, normalized to the min edge */
 function computeStitchLayout(images: CollageImage[], s: CollageSettings): CollageLayout {
   const n = images.length
-  const gap = clampInt(s.stitchGap, 0, 100)
-  const margin = clampInt(s.stitchMargin, 0, 100)
+  const gap0 = clampInt(s.stitchGap, 0, 100)
+  const margin0 = clampInt(s.stitchMargin, 0, 100)
+  const vertical = s.direction === 'vertical'
+
+  // Scale every image to the smallest edge — never upscale, keep quality
+  const baseEdge = vertical
+    ? Math.min(...images.map((i) => i.width))
+    : Math.min(...images.map((i) => i.height))
+  const baseSizes = images.map((img) =>
+    vertical
+      ? Math.max(1, Math.round(img.height * (baseEdge / img.width)))
+      : Math.max(1, Math.round(img.width * (baseEdge / img.height))))
+  const baseLong = Math.max(
+    baseEdge + 2 * margin0,
+    baseSizes.reduce((a, b) => a + b, 0) + (n - 1) * gap0 + 2 * margin0,
+  )
+
+  // Optional output cap: shrink the whole strip to fit longEdge, never enlarge
+  const scale = s.stitchLimit ? Math.min(1, clampInt(s.longEdge, 256, 16384) / baseLong) : 1
+  const edge = Math.max(1, Math.round(baseEdge * scale))
+  const gap = Math.round(gap0 * scale)
+  const margin = Math.round(margin0 * scale)
+
+  // Accumulate rounded lengths so cells tile exactly — no seams from rounding
   const cells: Cell[] = []
-
-  if (s.direction === 'vertical') {
-    // Scale every image to the smallest width — never upscale, keep quality
-    const targetW = Math.min(...images.map((i) => i.width))
-    let y = margin
-    for (let i = 0; i < n; i++) {
-      const h = Math.max(1, Math.round(images[i].height * (targetW / images[i].width)))
-      cells.push({ x: margin, y, w: targetW, h, imageIndex: i })
-      y += h + gap
-    }
-    const canvasH = y - gap + margin
-    return { canvasW: targetW + 2 * margin, canvasH, cells, usedCount: n }
-  }
-
-  const targetH = Math.min(...images.map((i) => i.height))
-  let x = margin
+  let pos = margin
   for (let i = 0; i < n; i++) {
-    const w = Math.max(1, Math.round(images[i].width * (targetH / images[i].height)))
-    cells.push({ x, y: margin, w, h: targetH, imageIndex: i })
-    x += w + gap
+    const len = Math.max(1, Math.round(vertical
+      ? images[i].height * (edge / images[i].width)
+      : images[i].width * (edge / images[i].height)))
+    cells.push(vertical
+      ? { x: margin, y: pos, w: edge, h: len, imageIndex: i }
+      : { x: pos, y: margin, w: len, h: edge, imageIndex: i })
+    pos += len + gap
   }
-  const canvasW = x - gap + margin
-  return { canvasW, canvasH: targetH + 2 * margin, cells, usedCount: n }
+  const total = pos - gap + margin
+  return vertical
+    ? { canvasW: edge + 2 * margin, canvasH: total, cells, usedCount: n }
+    : { canvasW: total, canvasH: edge + 2 * margin, cells, usedCount: n }
 }
 
 /** Single entry point — returns null when there is nothing to lay out */

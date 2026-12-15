@@ -1412,6 +1412,8 @@
         "stitchGapLabel": "间距",
         "stitchMarginLabel": "边距",
         "stitchHint": "各图等比缩放到统一边长（不放大损画质），间距为 0 即真正无缝。",
+        "stitchLimitLabel": "限制输出长边",
+        "stitchLimitHint": "仅缩小、不放大，不会超过原始分辨率。",
         "bgLabel": "背景颜色",
         "transparentLabel": "透明背景",
         "transparentPngOnly": "透明背景需 PNG 或 WebP 格式",

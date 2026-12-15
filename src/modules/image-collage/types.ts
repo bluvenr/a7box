@@ -40,6 +40,8 @@ export interface CollageSettings {
   direction: StitchDirection
   stitchGap: number
   stitchMargin: number
+  /** Optional output cap: shrink the strip to longEdge, never upscale */
+  stitchLimit: boolean
   // Shared style
   bg: string
   transparent: boolean
@@ -61,6 +63,7 @@ export const DEFAULT_SETTINGS: CollageSettings = {
   direction: 'vertical',
   stitchGap: 0,
   stitchMargin: 0,
+  stitchLimit: false,
   bg: '#ffffff',
   transparent: false,
   format: 'png',

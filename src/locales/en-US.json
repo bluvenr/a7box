@@ -1412,6 +1412,8 @@
         "stitchGapLabel": "Gap",
         "stitchMarginLabel": "Margin",
         "stitchHint": "Images are scaled to a common edge without upscaling — gap 0 gives a truly seamless strip.",
+        "stitchLimitLabel": "Limit output long edge",
+        "stitchLimitHint": "Shrinks only — never upscales beyond the original resolution.",
         "bgLabel": "Background color",
         "transparentLabel": "Transparent",
         "transparentPngOnly": "Transparency requires PNG or WebP output",

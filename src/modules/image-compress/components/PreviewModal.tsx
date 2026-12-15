@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { X, Download, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react'
-import { formatBytes, savingsPercent, type CompressedImage } from '../utils'
+import { formatBytes, deltaBadge, mimeLabel, type CompressedImage } from '../utils'
 
 interface Props {
   img: CompressedImage
@@ -132,6 +132,10 @@ export function PreviewModal({ img, onClose, onDownload }: Props) {
   const resized = !!(img.outWidth && img.outHeight && srcW && srcH && (img.outWidth !== srcW || img.outHeight !== srcH))
   // Positive = pixels removed, negative = upscaled
   const pixelDelta = resized ? (1 - (outW! * outH!) / (srcW! * srcH!)) * 100 : 0
+  const sizeDelta = img.compressedSize !== null ? deltaBadge(img.originalSize, img.compressedSize) : null
+  const converted = img.compressedBlob && img.compressedBlob.type !== img.originalFile.type
+    ? mimeLabel(img.compressedBlob.type)
+    : null
   const origStyle: React.CSSProperties = {
     transform: `translate(${origTx}px, ${origTy}px) scale(${origTotalScale})`,
     transformOrigin: '0 0',
@@ -176,7 +180,7 @@ export function PreviewModal({ img, onClose, onDownload }: Props) {
             </p>
           </div>
           <div>
-            <p className="mb-2 text-center text-xs font-medium text-text-muted">{t('modules.imageCompress.ui.previewCompressed')}</p>
+            <p className="mb-2 text-center text-xs font-medium text-text-muted">{t('modules.imageCompress.ui.previewCompressed')}{converted && <span className="text-primary"> · {converted}</span>}</p>
             <div ref={rightRef} {...panelProps}>
               {compDataUrl
                 ? <img src={compDataUrl} alt="compressed" className="pointer-events-none absolute left-1/2 top-1/2 max-w-none" style={compStyle} draggable={false} onLoad={handleCompLoad} />
@@ -203,10 +207,10 @@ export function PreviewModal({ img, onClose, onDownload }: Props) {
         {/* Stats + download */}
         <div className="flex items-center justify-between border-t border-border-subtle px-4 py-3">
           <div className="flex items-center gap-3 text-xs">
-            {img.compressedSize !== null && (
+            {img.compressedSize !== null && sizeDelta && (
               <>
                 <span className="text-text-muted">{formatBytes(img.originalSize)} → <span className="text-text-primary font-medium">{formatBytes(img.compressedSize)}</span></span>
-                <span className="rounded bg-success/10 px-1.5 py-0.5 font-medium text-success">-{savingsPercent(img.originalSize, img.compressedSize)}</span>
+                <span className={`rounded px-1.5 py-0.5 font-medium ${sizeDelta.saved ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}`}>{sizeDelta.text}</span>
               </>
             )}
             {resized && (

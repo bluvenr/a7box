@@ -2,7 +2,7 @@
  * Image Compress — resolveTargetSize unit tests
  */
 import { describe, it, expect } from 'vitest'
-import { resolveTargetSize, type ResizeSettings } from '../utils'
+import { resolveTargetSize, deltaBadge, mimeLabel, type ResizeSettings } from '../utils'
 
 const base: ResizeSettings = {
   mode: 'max',
@@ -102,5 +102,31 @@ describe('resolveTargetSize', () => {
 
   it('never produces zero-pixel dimensions', () => {
     expect(resolveTargetSize(1000, 10, s({ mode: 'percent', percent: 1 }))).toEqual({ w: 10, h: 1 })
+  })
+})
+
+describe('deltaBadge', () => {
+  it('renders a minus sign when the output shrank', () => {
+    expect(deltaBadge(1000, 400)).toEqual({ text: '-60.0%', saved: true })
+  })
+
+  it('renders a plus sign (no double negative) when the output grew', () => {
+    expect(deltaBadge(1000, 1500)).toEqual({ text: '+50.0%', saved: false })
+  })
+
+  it('handles zero original size safely', () => {
+    expect(deltaBadge(0, 100)).toEqual({ text: '-0.0%', saved: true })
+  })
+})
+
+describe('mimeLabel', () => {
+  it('maps known image MIME types to short labels', () => {
+    expect(mimeLabel('image/jpeg')).toBe('JPEG')
+    expect(mimeLabel('image/png')).toBe('PNG')
+    expect(mimeLabel('image/webp')).toBe('WebP')
+  })
+
+  it('falls back to an uppercased subtype for unknown types', () => {
+    expect(mimeLabel('image/avif')).toBe('AVIF')
   })
 })

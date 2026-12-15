@@ -132,9 +132,20 @@ export function formatBytes(bytes: number): string {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i]
 }
 
-export function savingsPercent(orig: number, comp: number): string {
-  if (orig === 0) return '0%'
-  return ((1 - comp / orig) * 100).toFixed(1) + '%'
+/** Sign-aware delta badge text: "-66.6%" when reduced, "+5.2%" when grown */
+export function deltaBadge(orig: number, comp: number): { text: string; saved: boolean } {
+  const delta = orig > 0 ? (1 - comp / orig) * 100 : 0
+  return delta >= 0
+    ? { text: `-${delta.toFixed(1)}%`, saved: true }
+    : { text: `+${Math.abs(delta).toFixed(1)}%`, saved: false }
+}
+
+/** Short output-format label derived from a blob MIME type */
+export function mimeLabel(mime: string): string {
+  if (mime === 'image/jpeg') return 'JPEG'
+  if (mime === 'image/png') return 'PNG'
+  if (mime === 'image/webp') return 'WebP'
+  return mime.replace('image/', '').toUpperCase()
 }
 
 // ── Right-click context menu: single-channel poll architecture ─────────

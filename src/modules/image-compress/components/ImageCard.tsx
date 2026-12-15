@@ -3,7 +3,7 @@
  */
 import { useTranslation } from 'react-i18next'
 import { X, Download, ZoomIn } from 'lucide-react'
-import { formatBytes, savingsPercent, type CompressedImage } from '../utils'
+import { formatBytes, deltaBadge, mimeLabel, type CompressedImage } from '../utils'
 
 interface Props {
   img: CompressedImage
@@ -14,12 +14,25 @@ interface Props {
 
 export function ImageCard({ img, onRemove, onDownload, onPreview }: Props) {
   const { t } = useTranslation()
+
+  // Output format differs from the source → show a conversion badge
+  const converted = img.status === 'done' && img.compressedBlob && img.compressedBlob.type !== img.originalFile.type
+    ? mimeLabel(img.compressedBlob.type)
+    : null
+  const delta = img.compressedSize !== null ? deltaBadge(img.originalSize, img.compressedSize) : null
+
+  const openPreview = () => { if (img.status === 'done') onPreview(img) }
+
   return (
     <div
+      role="button"
+      tabIndex={0}
+      aria-label={img.originalFile.name}
       className={`group rounded-lg border border-border-subtle bg-bg-elevated overflow-hidden transition-colors ${
         img.status === 'done' ? 'cursor-pointer hover:border-primary/40' : ''
       }`}
-      onClick={() => { if (img.status === 'done') onPreview(img) }}
+      onClick={openPreview}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPreview() } }}
     >
       {/* Thumbnail */}
       <div className="relative h-32 overflow-hidden bg-bg-base">
@@ -47,8 +60,13 @@ export function ImageCard({ img, onRemove, onDownload, onPreview }: Props) {
           {img.originalFile.name}
         </p>
 
-        {img.status === 'done' && img.outWidth && img.outHeight && (
-          <p className="mt-0.5 text-[10px] text-text-muted">{img.outWidth}×{img.outHeight}px</p>
+        {img.status === 'done' && (img.outWidth || converted) && (
+          <p className="mt-0.5 flex items-center gap-1.5 text-[10px] text-text-muted">
+            {img.outWidth && img.outHeight && <span>{img.outWidth}×{img.outHeight}px</span>}
+            {converted && (
+              <span className="rounded bg-primary/10 px-1 py-px font-medium text-primary">{converted}</span>
+            )}
+          </p>
         )}
 
         {img.status === 'compressing' && (
@@ -63,9 +81,11 @@ export function ImageCard({ img, onRemove, onDownload, onPreview }: Props) {
               <span className="text-text-primary font-medium">{formatBytes(img.compressedSize)}</span>
             </div>
             <div className="flex items-center gap-1">
-              <span className="rounded bg-success/10 px-1.5 py-0.5 text-[10px] font-medium text-success">
-                -{savingsPercent(img.originalSize, img.compressedSize)}
-              </span>
+              {delta && (
+                <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${delta.saved ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}`}>
+                  {delta.text}
+                </span>
+              )}
               <button
                 onClick={(e) => { e.stopPropagation(); onDownload(img) }}
                 className="cursor-pointer rounded-md bg-bg-hover p-1.5 text-text-secondary hover:text-text-primary"

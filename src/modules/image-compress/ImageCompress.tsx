@@ -13,7 +13,7 @@ import { isTauri } from '../../shared/utils'
 import {
   type OutputFormat, type CompressedImage, type ResizeMode, type ResizeSettings,
   FORMAT_OPTIONS, MAX_SIZE_OPTIONS, RESIZE_MODES,
-  formatBytes, savingsPercent, resolveTargetSize,
+  formatBytes, deltaBadge, resolveTargetSize,
   _POLL_MS, _enqueueFiles, _setFileBufferFlushFn, _cleanupFileBuffer,
   isRecentlyConsumed,
 } from './utils'
@@ -446,6 +446,9 @@ export default function ImageCompress() {
   const activeImages = images.filter((i) => i.status === 'pending' || i.status === 'compressing')
   const totalOriginal = doneImages.reduce((acc, img) => acc + img.originalSize, 0)
   const totalCompressed = doneImages.reduce((acc, img) => acc + (img.compressedSize ?? 0), 0)
+  const totalDelta = deltaBadge(totalOriginal, totalCompressed)
+  // PNG output is lossless — the quality slider has no effect on it
+  const qualityDisabled = outputFormat === 'png'
 
   // ── Linked max inputs: under aspect lock, editing one dimension derives the
   // other from the first loaded image's natural ratio (1:1 when none yet). ──
@@ -530,12 +533,16 @@ export default function ImageCompress() {
         {/* Controls */}
         {images.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-4 rounded-lg border border-border-subtle bg-bg-elevated/50 px-4 py-3">
-          <div className="flex items-center gap-2">
+          <div
+            className={`flex items-center gap-2 ${qualityDisabled ? 'opacity-40' : ''}`}
+            title={qualityDisabled ? t('modules.imageCompress.ui.qualityLossless') : undefined}
+          >
             <label className="text-xs text-text-secondary">{t('modules.imageCompress.ui.qualityLabel')}</label>
             <input
               type="range" min="10" max="100" value={quality}
               onChange={(e) => setQuality(parseInt(e.target.value))}
-              className="w-24"
+              disabled={qualityDisabled}
+              className="w-24 disabled:cursor-not-allowed"
             />
             <span className="w-8 text-right text-xs text-text-muted">{quality}%</span>
           </div>
@@ -710,7 +717,7 @@ export default function ImageCompress() {
                 <span className="text-text-disabled">·</span>
                 <span>{formatBytes(totalOriginal)} → <span className="text-text-primary font-medium">{formatBytes(totalCompressed)}</span></span>
                 <span className="text-text-disabled">·</span>
-                <span className="text-success">-{savingsPercent(totalOriginal, totalCompressed)}</span>
+                <span className={totalDelta.saved ? 'text-success' : 'text-warning'}>{totalDelta.text}</span>
               </>
             )}
           </div>

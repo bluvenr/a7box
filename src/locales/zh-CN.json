@@ -423,6 +423,7 @@
       },
       "ui": {
         "qualityLabel": "质量",
+        "qualityLossless": "PNG 为无损格式，质量调节不适用",
         "resizeLabel": "缩放",
         "resizeOff": "关闭",
         "resizeMax": "最大宽高",
@@ -439,7 +440,7 @@
         "unlimited": "不限",
         "formatLabel": "格式",
         "formatOriginal": "原始",
-        "maxSizeLabel": "最大尺寸",
+        "maxSizeLabel": "目标体积",
         "maxSizeUnlimited": "不限制",
         "savedLabel": "节省:",
         "recompressBtn": "重新压缩",

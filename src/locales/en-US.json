@@ -423,6 +423,7 @@
       },
       "ui": {
         "qualityLabel": "Quality",
+        "qualityLossless": "PNG is lossless — quality does not apply",
         "resizeLabel": "Resize",
         "resizeOff": "Off",
         "resizeMax": "Max W×H",
@@ -439,7 +440,7 @@
         "unlimited": "None",
         "formatLabel": "Format",
         "formatOriginal": "Original",
-        "maxSizeLabel": "Max Size",
+        "maxSizeLabel": "Target size",
         "maxSizeUnlimited": "Unlimited",
         "savedLabel": "Saved:",
         "recompressBtn": "Re-compress",

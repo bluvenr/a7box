@@ -123,6 +123,15 @@ export function PreviewModal({ img, onClose, onDownload }: Props) {
   const compTx = compImgSize ? (pan.x - compTotalScale * compImgSize.w / 2) : 0
   const compTy = compImgSize ? (pan.y - compTotalScale * compImgSize.h / 2) : 0
   const noTransition = isDraggingRef.current
+
+  // Dimension captions: prefer recorded sizes, fall back to decoded natural sizes
+  const srcW = img.srcWidth ?? origImgSize?.w
+  const srcH = img.srcHeight ?? origImgSize?.h
+  const outW = img.outWidth ?? compImgSize?.w
+  const outH = img.outHeight ?? compImgSize?.h
+  const resized = !!(img.outWidth && img.outHeight && srcW && srcH && (img.outWidth !== srcW || img.outHeight !== srcH))
+  // Positive = pixels removed, negative = upscaled
+  const pixelDelta = resized ? (1 - (outW! * outH!) / (srcW! * srcH!)) * 100 : 0
   const origStyle: React.CSSProperties = {
     transform: `translate(${origTx}px, ${origTy}px) scale(${origTotalScale})`,
     transformOrigin: '0 0',
@@ -162,7 +171,9 @@ export function PreviewModal({ img, onClose, onDownload }: Props) {
                 : <span className="flex h-full items-center justify-center text-xs text-text-disabled">—</span>
               }
             </div>
-            <p className="mt-1 text-center text-xs text-text-muted">{formatBytes(img.originalSize)}</p>
+            <p className="mt-1 text-center text-xs text-text-muted">
+              {srcW && srcH && <span>{srcW}×{srcH}px · </span>}{formatBytes(img.originalSize)}
+            </p>
           </div>
           <div>
             <p className="mb-2 text-center text-xs font-medium text-text-muted">{t('modules.imageCompress.ui.previewCompressed')}</p>
@@ -172,7 +183,9 @@ export function PreviewModal({ img, onClose, onDownload }: Props) {
                 : <span className="flex h-full items-center justify-center text-xs text-text-disabled">—</span>
               }
             </div>
-            <p className="mt-1 text-center text-xs text-text-primary font-medium">{img.compressedSize !== null ? formatBytes(img.compressedSize) : '—'}</p>
+            <p className="mt-1 text-center text-xs text-text-primary font-medium">
+              {outW && outH && <span>{outW}×{outH}px · </span>}{img.compressedSize !== null ? formatBytes(img.compressedSize) : '—'}
+            </p>
           </div>
           {/* Floating zoom toolbar */}
           <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-0.5 rounded-full border border-border-subtle bg-bg-elevated/95 px-1 py-1 shadow-lg backdrop-blur-sm">
@@ -194,6 +207,13 @@ export function PreviewModal({ img, onClose, onDownload }: Props) {
               <>
                 <span className="text-text-muted">{formatBytes(img.originalSize)} → <span className="text-text-primary font-medium">{formatBytes(img.compressedSize)}</span></span>
                 <span className="rounded bg-success/10 px-1.5 py-0.5 font-medium text-success">-{savingsPercent(img.originalSize, img.compressedSize)}</span>
+              </>
+            )}
+            {resized && (
+              <>
+                <span className="text-text-disabled">·</span>
+                <span className="text-text-muted">{srcW}×{srcH} → <span className="text-text-primary font-medium">{outW}×{outH}px</span></span>
+                <span className="rounded bg-primary/10 px-1.5 py-0.5 font-medium text-primary">{pixelDelta >= 0 ? `-${pixelDelta.toFixed(1)}%` : `+${Math.abs(pixelDelta).toFixed(1)}%`}</span>
               </>
             )}
           </div>

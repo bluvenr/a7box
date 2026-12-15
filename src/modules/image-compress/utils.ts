@@ -96,6 +96,9 @@ export interface CompressedImage {
   originalFile: File
   originalUrl: string
   originalSize: number
+  /** Natural pixel size of the source image (used to link locked max inputs) */
+  srcWidth?: number
+  srcHeight?: number
   compressedBlob: Blob | null
   compressedUrl: string | null
   compressedSize: number | null

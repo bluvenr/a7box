@@ -456,7 +456,7 @@
         "statsCount": "{{count}} 张图片",
         "progressLabel": "压缩中 {{done}}/{{total}}",
         "progressRemaining": "张待处理",
-        "paramsChanged": "参数已修改，点击「重新压缩」应用新设置",
+        "paramsChanged": "参数已修改，即将自动应用（点击立即生效）",
         "previewOriginal": "原图",
         "previewCompressed": "压缩后",
         "previewReset": "复位",

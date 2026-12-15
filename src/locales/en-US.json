@@ -456,7 +456,7 @@
         "statsCount": "{{count}} images",
         "progressLabel": "Compressing {{done}}/{{total}}",
         "progressRemaining": "remaining",
-        "paramsChanged": "Parameters changed, click 'Re-compress' to apply new settings",
+        "paramsChanged": "Settings changed — applying automatically (click to apply now)",
         "previewOriginal": "Original",
         "previewCompressed": "Compressed",
         "previewReset": "Reset",

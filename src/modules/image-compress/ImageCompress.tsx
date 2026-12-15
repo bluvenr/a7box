@@ -84,6 +84,8 @@ export default function ImageCompress() {
         if (resizeSettings.mode !== 'off') {
           try { bitmap = await createImageBitmap(img.originalFile) } catch { bitmap = null }
         }
+        const srcWidth = bitmap?.width ?? img.srcWidth
+        const srcHeight = bitmap?.height ?? img.srcHeight
         const target = bitmap ? resolveTargetSize(bitmap.width, bitmap.height, resizeSettings) : null
 
         let blob: Blob
@@ -147,6 +149,8 @@ export default function ImageCompress() {
         const compressedUrl = URL.createObjectURL(blob)
         return {
           ...img,
+          srcWidth,
+          srcHeight,
           compressedBlob: blob,
           compressedUrl,
           compressedSize: blob.size,
@@ -180,6 +184,17 @@ export default function ImageCompress() {
         compressedUrl: null,
         compressedSize: null,
         status: 'pending' as const,
+      }))
+
+      // Decode natural sizes up front so the locked max inputs can link
+      // against the real aspect ratio immediately.
+      await Promise.all(newImages.map(async (img) => {
+        try {
+          const bm = await createImageBitmap(img.originalFile)
+          img.srcWidth = bm.width
+          img.srcHeight = bm.height
+          bm.close()
+        } catch { /* unsupported format — ratio falls back to 1:1 */ }
       }))
 
       setImages((prev) => [...newImages, ...prev])
@@ -419,10 +434,35 @@ export default function ImageCompress() {
     toast(t('modules.imageCompress.ui.toastRecompressed'))
   }, [images, compressImage, toast, paramsSnapshot])
 
+  // Auto-apply settings shortly after the user stops editing (debounced),
+  // so changes take effect without clicking the re-compress button.
+  useEffect(() => {
+    if (!paramsChanged) return
+    const timer = setTimeout(() => { recompressAll() }, 500)
+    return () => clearTimeout(timer)
+  }, [paramsChanged, paramsSnapshot, recompressAll])
+
   const doneImages = images.filter((i) => i.status === 'done')
   const activeImages = images.filter((i) => i.status === 'pending' || i.status === 'compressing')
   const totalOriginal = doneImages.reduce((acc, img) => acc + img.originalSize, 0)
   const totalCompressed = doneImages.reduce((acc, img) => acc + (img.compressedSize ?? 0), 0)
+
+  // ── Linked max inputs: under aspect lock, editing one dimension derives the
+  // other from the first loaded image's natural ratio (1:1 when none yet). ──
+  const linkRatio = useMemo(() => {
+    const first = images.find((i) => i.srcWidth && i.srcHeight)
+    return first ? first.srcWidth! / first.srcHeight! : 1
+  }, [images])
+
+  const changeMaxW = useCallback((v: number) => {
+    setMaxW(v)
+    if (aspectLock && v > 0) setMaxH(Math.max(1, Math.round(v / linkRatio)))
+  }, [aspectLock, linkRatio])
+
+  const changeMaxH = useCallback((v: number) => {
+    setMaxH(v)
+    if (aspectLock && v > 0) setMaxW(Math.max(1, Math.round(v * linkRatio)))
+  }, [aspectLock, linkRatio])
 
   const batchTotal = activeImages.length + doneImages.length
   const isBatchCompressing = activeImages.length > 1
@@ -519,7 +559,7 @@ export default function ImageCompress() {
                 type="number" min={0} value={maxW || ''}
                 placeholder={aspectLock ? t('modules.imageCompress.ui.auto') : t('modules.imageCompress.ui.unlimited')}
                 title={t('modules.imageCompress.ui.maxW')}
-                onChange={(e) => setMaxW(Math.max(0, parseInt(e.target.value) || 0))}
+                onChange={(e) => changeMaxW(Math.max(0, parseInt(e.target.value) || 0))}
                 className="w-16 rounded border border-border-base bg-bg-base px-2 py-1 text-xs text-text-primary focus:border-border-focus focus:outline-none"
               />
               <span className="text-xs text-text-disabled">×</span>
@@ -527,7 +567,7 @@ export default function ImageCompress() {
                 type="number" min={0} value={maxH || ''}
                 placeholder={aspectLock ? t('modules.imageCompress.ui.auto') : t('modules.imageCompress.ui.unlimited')}
                 title={t('modules.imageCompress.ui.maxH')}
-                onChange={(e) => setMaxH(Math.max(0, parseInt(e.target.value) || 0))}
+                onChange={(e) => changeMaxH(Math.max(0, parseInt(e.target.value) || 0))}
                 className="w-16 rounded border border-border-base bg-bg-base px-2 py-1 text-xs text-text-primary focus:border-border-focus focus:outline-none"
               />
               <span className="text-xs text-text-muted">px</span>

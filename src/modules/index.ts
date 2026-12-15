@@ -10,6 +10,7 @@ import { textDiffModule } from './text-diff'
 import { imageCompressModule } from './image-compress'
 import { imageConvertModule } from './image-convert'
 import { imageWatermarkModule } from './image-watermark'
+import { imageCollageModule } from './image-collage'
 // File tools
 import { pdfToolkitModule } from './pdf-toolkit'
 // Screen tools
@@ -51,6 +52,7 @@ export const allModules: A7Module[] = [
   imageCompressModule,
   imageConvertModule,
   imageWatermarkModule,
+  imageCollageModule,
   // File tools
   pdfToolkitModule,
   // Screen tools
@@ -84,6 +86,7 @@ export {
   imageCompressModule,
   imageConvertModule,
   imageWatermarkModule,
+  imageCollageModule,
   pdfToolkitModule,
   screenshotModule,
   httpServerModule,

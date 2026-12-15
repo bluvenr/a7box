@@ -49,6 +49,24 @@ describe('resolveTargetSize', () => {
     expect(resolveTargetSize(2160, 3840, s({}))).toEqual({ w: 1080, h: 1920 })
   })
 
+  it('max mode without aspect lock caps each dimension independently', () => {
+    expect(resolveTargetSize(4000, 2000, s({ maxW: 1920, maxH: 1080, aspectLock: false })))
+      .toEqual({ w: 1920, h: 1080 })
+  })
+
+  it('max mode without aspect lock: 0 leaves that dimension untouched', () => {
+    expect(resolveTargetSize(4000, 2000, s({ maxW: 0, maxH: 1000, aspectLock: false })))
+      .toEqual({ w: 4000, h: 1000 })
+    expect(resolveTargetSize(4000, 2000, s({ maxW: 1000, maxH: 0, aspectLock: false })))
+      .toEqual({ w: 1000, h: 2000 })
+  })
+
+  it('max mode without aspect lock respects the upscale clamp', () => {
+    expect(resolveTargetSize(400, 300, s({ maxW: 1920, maxH: 1080, aspectLock: false }))).toBeNull()
+    expect(resolveTargetSize(400, 300, s({ maxW: 1920, maxH: 1080, aspectLock: false, allowUpscale: true })))
+      .toEqual({ w: 1920, h: 1080 })
+  })
+
   it('exact mode with aspect lock derives height per image', () => {
     expect(resolveTargetSize(4000, 3000, s({ mode: 'exact', exactW: 800 }))).toEqual({ w: 800, h: 600 })
     expect(resolveTargetSize(4000, 2000, s({ mode: 'exact', exactW: 800 }))).toEqual({ w: 800, h: 400 })

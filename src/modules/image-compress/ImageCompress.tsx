@@ -12,7 +12,7 @@ import { usePageActive } from '../../app/layouts/CachedOutlet'
 import { isTauri } from '../../shared/utils'
 import {
   type OutputFormat, type CompressedImage, type ResizeMode, type ResizeSettings,
-  FORMAT_OPTIONS, MAX_SIZE_OPTIONS, RESIZE_MODES, SIZE_PRESETS,
+  FORMAT_OPTIONS, MAX_SIZE_OPTIONS, RESIZE_MODES,
   formatBytes, savingsPercent, resolveTargetSize,
   _POLL_MS, _enqueueFiles, _setFileBufferFlushFn, _cleanupFileBuffer,
   isRecentlyConsumed,
@@ -517,7 +517,7 @@ export default function ImageCompress() {
             <div className="flex items-center gap-1.5">
               <input
                 type="number" min={0} value={maxW || ''}
-                placeholder={t('modules.imageCompress.ui.unlimited')}
+                placeholder={aspectLock ? t('modules.imageCompress.ui.auto') : t('modules.imageCompress.ui.unlimited')}
                 title={t('modules.imageCompress.ui.maxW')}
                 onChange={(e) => setMaxW(Math.max(0, parseInt(e.target.value) || 0))}
                 className="w-16 rounded border border-border-base bg-bg-base px-2 py-1 text-xs text-text-primary focus:border-border-focus focus:outline-none"
@@ -525,27 +525,16 @@ export default function ImageCompress() {
               <span className="text-xs text-text-disabled">×</span>
               <input
                 type="number" min={0} value={maxH || ''}
-                placeholder={t('modules.imageCompress.ui.unlimited')}
+                placeholder={aspectLock ? t('modules.imageCompress.ui.auto') : t('modules.imageCompress.ui.unlimited')}
                 title={t('modules.imageCompress.ui.maxH')}
                 onChange={(e) => setMaxH(Math.max(0, parseInt(e.target.value) || 0))}
                 className="w-16 rounded border border-border-base bg-bg-base px-2 py-1 text-xs text-text-primary focus:border-border-focus focus:outline-none"
               />
               <span className="text-xs text-text-muted">px</span>
-              <div className="ml-1 flex items-center gap-1">
-                {SIZE_PRESETS.map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => { setMaxW(p); setMaxH(p) }}
-                    className={`cursor-pointer rounded px-1.5 py-0.5 text-[10px] transition-colors ${
-                      maxW === p && maxH === p
-                        ? 'bg-primary/10 text-primary'
-                        : 'bg-bg-hover/60 text-text-muted hover:text-text-secondary'
-                    }`}
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
+              <label className="ml-1 flex cursor-pointer items-center gap-1 text-xs text-text-secondary">
+                <input type="checkbox" checked={aspectLock} onChange={(e) => setAspectLock(e.target.checked)} />
+                {t('modules.imageCompress.ui.aspectLock')}
+              </label>
             </div>
           )}
 

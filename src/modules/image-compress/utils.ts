@@ -26,9 +26,6 @@ export const RESIZE_MODES: { value: ResizeMode; labelKey: string }[] = [
   { value: 'percent', labelKey: 'modules.imageCompress.ui.resizePercent' },
 ]
 
-/** Quick presets for max mode (applied to both dimensions) */
-export const SIZE_PRESETS = [3840, 1920, 1280, 800, 400]
-
 /**
  * Resolve the target pixel size for one image under the given resize settings.
  * Returns null when no resize is needed (off / invalid input / already fits).
@@ -47,13 +44,22 @@ export function resolveTargetSize(
     case 'off':
       return null
     case 'max': {
-      const sw = s.maxW > 0 ? s.maxW / srcW : Infinity
-      const sh = s.maxH > 0 ? s.maxH / srcH : Infinity
-      let scale = Math.min(sw, sh)
-      if (!s.allowUpscale) scale = Math.min(scale, 1)
-      if (scale === 1) return null
-      w = Math.max(1, Math.round(srcW * scale))
-      h = Math.max(1, Math.round(srcH * scale))
+      if (s.aspectLock) {
+        // Fit inside the box keeping the aspect ratio; an empty (0) dimension
+        // is derived automatically from the other one.
+        const sw = s.maxW > 0 ? s.maxW / srcW : Infinity
+        const sh = s.maxH > 0 ? s.maxH / srcH : Infinity
+        let scale = Math.min(sw, sh)
+        if (!s.allowUpscale) scale = Math.min(scale, 1)
+        if (scale === 1) return null
+        w = Math.max(1, Math.round(srcW * scale))
+        h = Math.max(1, Math.round(srcH * scale))
+      } else {
+        // Cap each dimension independently (may change the aspect ratio);
+        // an empty (0) dimension leaves that side untouched.
+        w = s.maxW > 0 ? (s.allowUpscale ? s.maxW : Math.min(s.maxW, srcW)) : srcW
+        h = s.maxH > 0 ? (s.allowUpscale ? s.maxH : Math.min(s.maxH, srcH)) : srcH
+      }
       break
     }
     case 'exact': {

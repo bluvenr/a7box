@@ -2,7 +2,7 @@
  * Image Collage Module Registration
  */
 
-import { LayoutGrid } from 'lucide-react'
+import { Images } from 'lucide-react'
 import type { A7Module } from '../../core/types'
 
 export const imageCollageModule: A7Module = {
@@ -12,7 +12,7 @@ export const imageCollageModule: A7Module = {
     nameI18n: 'modules.imageCollage.name',
     description: 'Combine images into grids or seamless strips — fully local',
     descriptionI18n: 'modules.imageCollage.description',
-    icon: LayoutGrid,
+    icon: Images,
     category: 'image',
     tags: ['image', 'collage', 'stitch', 'grid', '拼接', '拼图', '长图', '合并'],
     version: '1.0.0',
@@ -26,7 +26,7 @@ export const imageCollageModule: A7Module = {
       labelI18n: 'modules.imageCollage.commands.open',
       description: 'Combine images into grids or strips',
       descriptionI18n: 'modules.imageCollage.commands.openDesc',
-      icon: LayoutGrid,
+      icon: Images,
       run: async (ctx) => {
         ctx.navigate('/image-collage')
       },

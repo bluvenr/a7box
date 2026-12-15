@@ -6,7 +6,7 @@
 
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { LayoutGrid, Upload, Plus, X, Shield, Rows3, SlidersHorizontal, GripVertical } from 'lucide-react'
+import { Images, LayoutGrid, Upload, Plus, X, Shield, Rows3, SlidersHorizontal, GripVertical } from 'lucide-react'
 import { useToast } from '../../components/Toast'
 import { usePageActive } from '../../app/layouts/CachedOutlet'
 import { isTauri } from '../../shared/utils'
@@ -199,7 +199,7 @@ export default function ImageCollage() {
       {/* Header */}
       <div className="flex shrink-0 items-center gap-3 border-b border-border-subtle bg-bg-elevated px-4 py-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <LayoutGrid size={20} />
+          <Images size={20} />
         </div>
         <div>
           <h1 className="text-xl font-bold text-text-primary">

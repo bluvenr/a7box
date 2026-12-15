@@ -19,17 +19,29 @@ export async function exportCollage(
   const filename = buildFilename(layout, settings)
 
   if (isTauri()) {
+    // Only a plugin loading failure falls back to browser download; once the
+    // native path is available, save/write errors must surface as failures
+    // instead of silently reporting success through an unreliable blob download.
+    let plugins: {
+      save: (typeof import('@tauri-apps/plugin-dialog'))['save']
+      writeFile: (typeof import('@tauri-apps/plugin-fs'))['writeFile']
+    } | null = null
     try {
-      const { save } = await import('@tauri-apps/plugin-dialog')
-      const { writeFile } = await import('@tauri-apps/plugin-fs')
-      const filePath = await save({ defaultPath: filename })
-      if (filePath) {
-        const data = new Uint8Array(await blob.arrayBuffer())
-        await writeFile(filePath, data)
-        toast(t('modules.imageCollage.ui.toastSaved', { defaultValue: 'Saved successfully' }))
-      }
+      const [{ save }, { writeFile }] = await Promise.all([
+        import('@tauri-apps/plugin-dialog'),
+        import('@tauri-apps/plugin-fs'),
+      ])
+      plugins = { save, writeFile }
+    } catch { /* plugins unavailable — fall through */ }
+
+    if (plugins) {
+      const filePath = await plugins.save({ defaultPath: filename })
+      if (!filePath) return // user cancelled the save dialog
+      const data = new Uint8Array(await blob.arrayBuffer())
+      await plugins.writeFile(filePath, data)
+      toast(t('modules.imageCollage.ui.toastSaved', { defaultValue: 'Saved successfully' }))
       return
-    } catch { /* fallback to browser download */ }
+    }
   }
 
   // Browser fallback

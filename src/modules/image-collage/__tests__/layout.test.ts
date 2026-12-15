@@ -62,6 +62,25 @@ describe('auto grid', () => {
     expect(layout.cells[0].x).toBe(0) // margin clamped to 0
     expect(layout.cells[1].x).toBe(layout.cells[0].x + layout.cells[0].w + 100)
   })
+
+  it('keeps every cell inside the canvas under extreme spacing', () => {
+    // 256px canvas + margin 100 + gap 100 + 6 cols would push cells to x=605
+    const layout = computeLayout(imgs(6), s({ longEdge: 256, margin: 100, gap: 100, cols: 6 }))!
+    for (const c of layout.cells) {
+      expect(c.w).toBeGreaterThanOrEqual(1)
+      expect(c.h).toBeGreaterThanOrEqual(1)
+      expect(c.x + c.w).toBeLessThanOrEqual(layout.canvasW)
+      expect(c.y + c.h).toBeLessThanOrEqual(layout.canvasH)
+    }
+  })
+
+  it('keeps cells inside the canvas with a ratio preset and many rows', () => {
+    const layout = computeLayout(imgs(30), s({ ratio: '16:9', longEdge: 256, margin: 100, gap: 100, cols: 6 }))!
+    for (const c of layout.cells) {
+      expect(c.x + c.w).toBeLessThanOrEqual(layout.canvasW)
+      expect(c.y + c.h).toBeLessThanOrEqual(layout.canvasH)
+    }
+  })
 })
 
 describe('canvas ratio presets', () => {
@@ -140,6 +159,18 @@ describe('classic templates', () => {
     expect(getTemplate('2-rows')?.capacity).toBe(2)
     expect(getTemplate('nope' as never)).toBeNull()
   })
+
+  it('template cells never overlap or escape under extreme gap', () => {
+    const layout = computeLayout(imgs(4), s({ template: '4-cols', longEdge: 256, margin: 100, gap: 100 }))!
+    for (const c of layout.cells) {
+      expect(c.w).toBeGreaterThanOrEqual(1)
+      expect(c.x + c.w).toBeLessThanOrEqual(layout.canvasW)
+    }
+    const sorted = [...layout.cells].sort((a, b) => a.x - b.x)
+    for (let i = 1; i < sorted.length; i++) {
+      expect(sorted[i].x).toBeGreaterThanOrEqual(sorted[i - 1].x + sorted[i - 1].w)
+    }
+  })
 })
 
 describe('seamless stitch', () => {
@@ -214,5 +245,21 @@ describe('stitch output limit', () => {
     expect(layout.cells[0]).toEqual({ x: 2, y: 2, w: 196, h: 147, imageIndex: 0 })
     expect(layout.cells[1].y).toBe(layout.cells[0].y + layout.cells[0].h + 5) // exact tiling, no rounding seam
     expect(layout.canvasH).toBe(layout.cells[1].y + layout.cells[1].h + 2)
+  })
+
+  it('never exceeds the cap even when per-cell rounding would drift', () => {
+    // 3 × (100×333): per-cell rounding gives 3×167=501 > 500
+    const layout = computeLayout(imgs(3, 100, 333), s({ mode: 'stitch', stitchLimit: true, longEdge: 500 }))!
+    expect(layout.canvasH).toBe(500)
+    expect(layout.cells[1].y).toBe(layout.cells[0].y + layout.cells[0].h) // still seamless
+    expect(layout.cells[2].y).toBe(layout.cells[1].y + layout.cells[1].h)
+  })
+
+  it('caps long strips of many images without cumulative drift', () => {
+    const layout = computeLayout(imgs(40, 100, 333), s({ mode: 'stitch', stitchLimit: true, longEdge: 2048 }))!
+    expect(layout.canvasH).toBeLessThanOrEqual(2048)
+    for (let i = 1; i < layout.cells.length; i++) {
+      expect(layout.cells[i].y).toBe(layout.cells[i - 1].y + layout.cells[i - 1].h)
+    }
   })
 })

@@ -65,9 +65,33 @@ function computeGridLayout(images: CollageImage[], s: CollageSettings): CollageL
   const rows = usable ? 0 : Math.ceil(n / cols)
   const usedCount = usable ? tpl!.capacity : n
 
-  const gap = clampInt(s.gap, 0, 100)
-  const margin = clampInt(s.margin, 0, 100)
+  let gap = clampInt(s.gap, 0, 100)
+  let margin = clampInt(s.margin, 0, 100)
   const L = clampInt(s.longEdge, 256, 16384)
+
+  // Clamp spacing to what the canvas can physically hold: extreme UI combos
+  // (tiny canvas + huge gap/margin) must never push cells outside the canvas.
+  // Reserve at least 1px per cell along each constrained side.
+  const fitSide = (side: number, count: number) => {
+    margin = Math.min(margin, Math.max(0, Math.floor((side - count) / 2)))
+    gap = Math.min(gap, Math.max(0, Math.floor((side - 2 * margin - count) / Math.max(1, count - 1))))
+  }
+  const ratioVal = s.ratio === 'auto' ? 1 : RATIO_VALUES[s.ratio]
+  const shortSide = Math.max(1, Math.round(L * Math.min(ratioVal, 1 / ratioVal)))
+  if (usable) {
+    fitSide(L, 4)
+    fitSide(shortSide, 4)
+    // The smallest template partition must survive the gap/2 inset on both axes
+    const minFrac = Math.min(...tpl!.rects.flatMap(([, , w, h]) => [w, h]))
+    const content = Math.min(L, shortSide) - 2 * margin
+    gap = Math.min(gap, Math.max(0, Math.floor(minFrac * content) - 1))
+  } else if (s.ratio === 'auto') {
+    // Auto ratio derives the short side from the cells, so only L needs clamping
+    fitSide(L, Math.max(cols, rows))
+  } else {
+    fitSide(L, ratioVal >= 1 ? cols : rows)
+    fitSide(shortSide, ratioVal >= 1 ? rows : cols)
+  }
 
   // Canvas dimensions from the ratio preset (auto = square cells)
   let canvasW: number
@@ -159,22 +183,37 @@ function computeStitchLayout(images: CollageImage[], s: CollageSettings): Collag
   // Optional output cap: shrink the whole strip to fit longEdge, never enlarge
   const scale = s.stitchLimit ? Math.min(1, clampInt(s.longEdge, 256, 16384) / baseLong) : 1
   const edge = Math.max(1, Math.round(baseEdge * scale))
-  const gap = Math.round(gap0 * scale)
-  const margin = Math.round(margin0 * scale)
 
-  // Accumulate rounded lengths so cells tile exactly — no seams from rounding
+  // Exact (fractional) cell lengths at the scaled edge
+  const lens = images.map((img) =>
+    vertical
+      ? img.height * (edge / img.width)
+      : img.width * (edge / img.height))
+  const gapF = gap0 * scale
+  const marginF = margin0 * scale
+  const margin = Math.round(marginF)
+
+  // Round cumulative boundaries instead of each cell: per-cell rounding drifts
+  // up to n/2px past the cap, while boundary differences keep the strip seamless
+  // and the total within half a pixel of baseLong * scale (≤ longEdge).
   const cells: Cell[] = []
-  let pos = margin
+  let acc = marginF
+  let prev = margin
   for (let i = 0; i < n; i++) {
-    const len = Math.max(1, Math.round(vertical
-      ? images[i].height * (edge / images[i].width)
-      : images[i].width * (edge / images[i].height)))
+    const start = prev
+    acc += lens[i]
+    const end = Math.max(start + 1, Math.round(acc))
     cells.push(vertical
-      ? { x: margin, y: pos, w: edge, h: len, imageIndex: i }
-      : { x: pos, y: margin, w: len, h: edge, imageIndex: i })
-    pos += len + gap
+      ? { x: margin, y: start, w: edge, h: end - start, imageIndex: i }
+      : { x: start, y: margin, w: end - start, h: edge, imageIndex: i })
+    if (i < n - 1) {
+      acc += gapF
+      prev = Math.max(end, Math.round(acc))
+    } else {
+      prev = end
+    }
   }
-  const total = pos - gap + margin
+  const total = prev + margin
   return vertical
     ? { canvasW: edge + 2 * margin, canvasH: total, cells, usedCount: n }
     : { canvasW: total, canvasH: edge + 2 * margin, cells, usedCount: n }

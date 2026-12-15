@@ -16,7 +16,7 @@ import { DEFAULT_SETTINGS } from './types'
 import { computeLayout } from './utils/layout'
 import { exportCollage } from './utils/exportImage'
 import { PreviewCanvas } from './components/PreviewCanvas'
-import { ThumbnailStrip, REORDER_MIME } from './components/ThumbnailStrip'
+import { ThumbnailStrip } from './components/ThumbnailStrip'
 import { SettingsPanel } from './components/SettingsPanel'
 
 export default function ImageCollage() {
@@ -127,9 +127,8 @@ export default function ImageCollage() {
 
   // ── Handlers ──
   const handleDragOver = useCallback((e: React.DragEvent) => {
-    // Ignore internal thumbnail reordering drags — only react to file drops
-    if (!e.dataTransfer.types.includes('Files') && !e.dataTransfer.types.includes(REORDER_MIME)) return
-    if (e.dataTransfer.types.includes(REORDER_MIME)) return
+    // Only react to external file drops — thumbnail sorting uses pointer events
+    if (!e.dataTransfer.types.includes('Files')) return
     e.preventDefault()
     setIsDragging(true)
   }, [])

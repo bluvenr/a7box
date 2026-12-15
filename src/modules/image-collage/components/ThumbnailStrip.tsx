@@ -1,10 +1,14 @@
 /**
- * Image Collage — Thumbnail strip with drag-to-reorder
+ * Image Collage — Thumbnail strip with pointer-based drag sorting.
+ * Uses pointer events instead of HTML5 DnD: Tauri's native file-drop handler
+ * suppresses HTML5 drag & drop inside the Windows WebView, which hijacked
+ * sorting into the "drop to add images" overlay.
  * Strip order is the cell order; images beyond the template capacity
  * stay here with an "unused" badge instead of being silently dropped.
  */
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { X, Plus, GripVertical } from 'lucide-react'
 import type { CollageImage } from '../types'
@@ -17,51 +21,116 @@ interface Props {
   onAdd: () => void
 }
 
-export const REORDER_MIME = 'application/x-a7box-collage-index'
+interface DragState {
+  from: number
+  over: number
+  x: number
+  y: number
+}
+
+/** A press only becomes a drag after this much movement — keeps clicks intact */
+const DRAG_THRESHOLD = 5
 
 export function ThumbnailStrip({ images, usedCount, onReorder, onRemove, onAdd }: Props) {
   const { t } = useTranslation()
-  const dragIndexRef = useRef<number | null>(null)
-  const [overIndex, setOverIndex] = useState<number | null>(null)
+  const stripRef = useRef<HTMLDivElement>(null)
+  const tileRefs = useRef<(HTMLDivElement | null)[]>([])
+  const pressRef = useRef<{ from: number; startX: number; startY: number; pointerId: number; active: boolean } | null>(null)
+  const [drag, setDrag] = useState<DragState | null>(null)
+
+  // Abort an in-flight drag if the list shrinks beneath it
+  useEffect(() => {
+    if (drag && drag.from >= images.length) {
+      pressRef.current = null
+      setDrag(null)
+    }
+  }, [images.length, drag])
 
   const endDrag = () => {
-    dragIndexRef.current = null
-    setOverIndex(null)
+    pressRef.current = null
+    setDrag(null)
   }
 
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>, i: number) => {
+    if (e.button !== 0) return
+    if ((e.target as HTMLElement).closest('button')) return // delete button stays clickable
+    pressRef.current = { from: i, startX: e.clientX, startY: e.clientY, pointerId: e.pointerId, active: false }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const p = pressRef.current
+    if (!p || e.pointerId !== p.pointerId) return
+    if (!p.active) {
+      if (Math.abs(e.clientX - p.startX) + Math.abs(e.clientY - p.startY) < DRAG_THRESHOLD) return
+      p.active = true
+    }
+    // Edge auto-scroll keeps long strips reachable mid-drag
+    const strip = stripRef.current
+    if (strip) {
+      const r = strip.getBoundingClientRect()
+      if (e.clientX < r.left + 28) strip.scrollLeft -= 10
+      else if (e.clientX > r.right - 28) strip.scrollLeft += 10
+    }
+    // Insertion target = first tile whose midpoint the pointer has passed
+    let over = images.length - 1
+    for (let i = 0; i < images.length; i++) {
+      const el = tileRefs.current[i]
+      if (!el) continue
+      const r = el.getBoundingClientRect()
+      if (e.clientX < r.left + r.width / 2) {
+        over = i
+        break
+      }
+    }
+    setDrag({ from: p.from, over, x: e.clientX, y: e.clientY })
+  }
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const p = pressRef.current
+    if (!p || e.pointerId !== p.pointerId) return
+    if (p.active && drag && drag.over !== p.from) onReorder(p.from, drag.over)
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
+    endDrag()
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent, i: number) => {
+    if (e.key === 'ArrowLeft' && i > 0) {
+      e.preventDefault()
+      onReorder(i, i - 1)
+    } else if (e.key === 'ArrowRight' && i < images.length - 1) {
+      e.preventDefault()
+      onReorder(i, i + 1)
+    }
+  }
+
+  const dragImg = drag ? images[drag.from] : null
+
   return (
-    <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-t border-border-subtle bg-bg-elevated/50 px-3 py-2">
+    <div
+      ref={stripRef}
+      className="flex shrink-0 items-center gap-2 overflow-x-auto border-t border-border-subtle bg-bg-elevated/50 px-3 py-2"
+    >
       <GripVertical size={14} className="shrink-0 text-text-disabled" />
       {images.map((img, i) => {
         const unused = i >= usedCount
+        const isSource = drag?.from === i
+        const isTarget = drag !== null && drag.over === i && drag.from !== i
         return (
           <div
             key={img.id}
-            draggable
-            onDragStart={(e) => {
-              dragIndexRef.current = i
-              e.dataTransfer.effectAllowed = 'move'
-              e.dataTransfer.setData(REORDER_MIME, String(i))
-            }}
-            onDragOver={(e) => {
-              if (dragIndexRef.current === null) return
-              e.preventDefault()
-              e.stopPropagation()
-              setOverIndex(i)
-            }}
-            onDrop={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-              const from = dragIndexRef.current
-              if (from !== null && from !== i) onReorder(from, i)
-              endDrag()
-            }}
-            onDragEnd={endDrag}
-            className={`group relative shrink-0 cursor-grab rounded-md border-2 transition-colors active:cursor-grabbing ${
-              overIndex === i && dragIndexRef.current !== i
-                ? 'border-primary shadow-sm'
-                : 'border-transparent hover:border-border-base'
-            } ${unused ? 'opacity-50' : ''}`}
+            ref={(el) => { tileRefs.current[i] = el }}
+            onPointerDown={(e) => handlePointerDown(e, i)}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={endDrag}
+            onLostPointerCapture={endDrag}
+            onKeyDown={(e) => handleKeyDown(e, i)}
+            tabIndex={0}
+            aria-label={`${img.file.name} (${i + 1}/${images.length})`}
+            className={`group relative shrink-0 cursor-grab touch-none rounded-md border-2 outline-none transition-colors focus-visible:border-primary active:cursor-grabbing ${
+              isTarget ? 'border-primary shadow-sm' : 'border-transparent hover:border-border-base'
+            } ${unused ? 'opacity-50' : ''} ${isSource ? 'opacity-30' : ''}`}
             title={img.file.name}
           >
             <img src={img.url} alt={img.file.name} className="h-12 w-12 rounded object-cover" draggable={false} />
@@ -90,6 +159,17 @@ export function ThumbnailStrip({ images, usedCount, onReorder, onRemove, onAdd }
       >
         <Plus size={16} />
       </button>
+
+      {/* Floating ghost follows the pointer — portal escapes the strip's overflow clipping */}
+      {drag && dragImg && createPortal(
+        <div
+          className="pointer-events-none fixed z-50"
+          style={{ left: drag.x, top: drag.y, transform: 'translate(-50%, -50%) rotate(3deg) scale(1.08)' }}
+        >
+          <img src={dragImg.url} alt="" className="h-12 w-12 rounded object-cover shadow-lg ring-2 ring-primary" draggable={false} />
+        </div>,
+        document.body,
+      )}
     </div>
   )
 }

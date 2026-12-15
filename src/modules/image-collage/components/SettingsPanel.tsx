@@ -3,6 +3,7 @@
  * Mode tabs + layout / style / export sections; every control applies live.
  */
 
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Download, LayoutGrid, Rows3, Minus, Plus } from 'lucide-react'
 import type { CollageSettings, TemplateId, GridRatio, CollageFormat } from '../types'
@@ -53,6 +54,7 @@ function Segmented<T extends string>({ options, value, onChange }: {
         <button
           key={opt.value}
           onClick={() => onChange(opt.value)}
+          aria-pressed={value === opt.value}
           className={`flex-1 cursor-pointer rounded px-2 py-1 text-xs font-medium transition-colors ${
             value === opt.value ? 'bg-primary/15 text-primary' : 'text-text-muted hover:text-text-primary'
           }`}
@@ -60,6 +62,31 @@ function Segmented<T extends string>({ options, value, onChange }: {
           {opt.label}
         </button>
       ))}
+    </div>
+  )
+}
+
+/** Long-edge field: free typing via a local draft, clamped on blur/Enter.
+ *  Clamping on every keystroke would make values like 4096 impossible to type. */
+function LongEdgeInput({ value, label, onCommit }: { value: number; label: string; onCommit: (v: number) => void }) {
+  const [draft, setDraft] = useState(String(value))
+  useEffect(() => setDraft(String(value)), [value])
+  const commit = () => {
+    const n = Math.max(256, Math.min(16384, parseInt(draft) || 256))
+    setDraft(String(n))
+    onCommit(n)
+  }
+  return (
+    <div className="mt-2 flex items-center gap-2">
+      <label className="w-14 shrink-0 text-xs text-text-secondary">{label}</label>
+      <input
+        type="number" min={256} max={16384} step={128} value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => { if (e.key === 'Enter') commit() }}
+        className={numCls}
+      />
+      <span className="text-xs text-text-muted">px</span>
     </div>
   )
 }
@@ -101,6 +128,7 @@ export function SettingsPanel({ settings, onPatch, imageCount, layout, onExport,
             <button
               key={mode}
               onClick={() => onPatch({ mode })}
+              aria-pressed={s.mode === mode}
               className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded px-2 py-1.5 text-xs font-medium transition-colors ${
                 s.mode === mode ? 'bg-primary/15 text-primary' : 'text-text-muted hover:text-text-primary'
               }`}
@@ -165,15 +193,7 @@ export function SettingsPanel({ settings, onPatch, imageCount, layout, onExport,
             </select>
 
             {/* Output long edge */}
-            <div className="mt-2 flex items-center gap-2">
-              <label className="w-14 shrink-0 text-xs text-text-secondary">{ui('longEdgeLabel', 'Long edge')}</label>
-              <input
-                type="number" min={256} max={16384} step={128} value={s.longEdge}
-                onChange={(e) => onPatch({ longEdge: Math.max(256, Math.min(16384, parseInt(e.target.value) || 256)) })}
-                className={numCls}
-              />
-              <span className="text-xs text-text-muted">px</span>
-            </div>
+            <LongEdgeInput value={s.longEdge} label={ui('longEdgeLabel', 'Long edge')} onCommit={(v) => onPatch({ longEdge: v })} />
 
             <SectionLabel>{ui('sectionSpacing', 'Spacing')}</SectionLabel>
             <SliderRow label={ui('gapLabel', 'Gap')} value={s.gap} min={0} max={100} onChange={(v) => onPatch({ gap: v })} />
@@ -218,15 +238,7 @@ export function SettingsPanel({ settings, onPatch, imageCount, layout, onExport,
               {ui('stitchLimitLabel', 'Limit output long edge')}
             </label>
             {s.stitchLimit && (
-              <div className="mt-2 flex items-center gap-2">
-                <label className="w-14 shrink-0 text-xs text-text-secondary">{ui('longEdgeLabel', 'Long edge')}</label>
-                <input
-                  type="number" min={256} max={16384} step={128} value={s.longEdge}
-                  onChange={(e) => onPatch({ longEdge: Math.max(256, Math.min(16384, parseInt(e.target.value) || 256)) })}
-                  className={numCls}
-                />
-                <span className="text-xs text-text-muted">px</span>
-              </div>
+              <LongEdgeInput value={s.longEdge} label={ui('longEdgeLabel', 'Long edge')} onCommit={(v) => onPatch({ longEdge: v })} />
             )}
             <p className="mt-2 text-[11px] leading-relaxed text-text-muted">
               {ui('stitchHint', 'Images are scaled to a common edge without upscaling — gap 0 gives a truly seamless strip.')}

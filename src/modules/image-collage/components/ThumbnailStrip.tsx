@@ -23,7 +23,9 @@ interface Props {
 
 interface DragState {
   from: number
+  /** Insertion boundary in the current list: 0..images.length */
   over: number
+  id: string
   x: number
   y: number
 }
@@ -31,20 +33,23 @@ interface DragState {
 /** A press only becomes a drag after this much movement — keeps clicks intact */
 const DRAG_THRESHOLD = 5
 
+/** Boundary → final splice index: removing the source shifts later slots left by one */
+const dropIndex = (from: number, over: number) => (over > from ? over - 1 : over)
+
 export function ThumbnailStrip({ images, usedCount, onReorder, onRemove, onAdd }: Props) {
   const { t } = useTranslation()
   const stripRef = useRef<HTMLDivElement>(null)
   const tileRefs = useRef<(HTMLDivElement | null)[]>([])
-  const pressRef = useRef<{ from: number; startX: number; startY: number; pointerId: number; active: boolean } | null>(null)
+  const pressRef = useRef<{ from: number; id: string; startX: number; startY: number; pointerId: number; active: boolean } | null>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
 
-  // Abort an in-flight drag if the list shrinks beneath it
+  // Abort an in-flight drag if the source image was removed or shifted away
   useEffect(() => {
-    if (drag && drag.from >= images.length) {
+    if (drag && images[drag.from]?.id !== drag.id) {
       pressRef.current = null
       setDrag(null)
     }
-  }, [images.length, drag])
+  }, [images, drag])
 
   const endDrag = () => {
     pressRef.current = null
@@ -54,7 +59,7 @@ export function ThumbnailStrip({ images, usedCount, onReorder, onRemove, onAdd }
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>, i: number) => {
     if (e.button !== 0) return
     if ((e.target as HTMLElement).closest('button')) return // delete button stays clickable
-    pressRef.current = { from: i, startX: e.clientX, startY: e.clientY, pointerId: e.pointerId, active: false }
+    pressRef.current = { from: i, id: images[i].id, startX: e.clientX, startY: e.clientY, pointerId: e.pointerId, active: false }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
 
@@ -72,8 +77,9 @@ export function ThumbnailStrip({ images, usedCount, onReorder, onRemove, onAdd }
       if (e.clientX < r.left + 28) strip.scrollLeft -= 10
       else if (e.clientX > r.right - 28) strip.scrollLeft += 10
     }
-    // Insertion target = first tile whose midpoint the pointer has passed
-    let over = images.length - 1
+    // Insertion boundary = first tile whose midpoint the pointer has not passed;
+    // past every midpoint means the end of the list (boundary === images.length)
+    let over = images.length
     for (let i = 0; i < images.length; i++) {
       const el = tileRefs.current[i]
       if (!el) continue
@@ -83,25 +89,27 @@ export function ThumbnailStrip({ images, usedCount, onReorder, onRemove, onAdd }
         break
       }
     }
-    setDrag({ from: p.from, over, x: e.clientX, y: e.clientY })
+    setDrag({ from: p.from, over, id: p.id, x: e.clientX, y: e.clientY })
   }
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const p = pressRef.current
     if (!p || e.pointerId !== p.pointerId) return
-    if (p.active && drag && drag.over !== p.from) onReorder(p.from, drag.over)
+    if (p.active && drag && images[p.from]?.id === p.id) {
+      const to = dropIndex(p.from, drag.over)
+      if (to !== p.from) onReorder(p.from, to)
+    }
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
     endDrag()
   }
 
   const handleKeyDown = (e: React.KeyboardEvent, i: number) => {
-    if (e.key === 'ArrowLeft' && i > 0) {
-      e.preventDefault()
-      onReorder(i, i - 1)
-    } else if (e.key === 'ArrowRight' && i < images.length - 1) {
-      e.preventDefault()
-      onReorder(i, i + 1)
-    }
+    const to = e.key === 'ArrowLeft' ? i - 1 : e.key === 'ArrowRight' ? i + 1 : -1
+    if (to < 0 || to >= images.length) return
+    e.preventDefault()
+    onReorder(i, to)
+    // Moving a focused DOM node drops focus — restore it on the moved tile
+    requestAnimationFrame(() => tileRefs.current[to]?.focus())
   }
 
   const dragImg = drag ? images[drag.from] : null
@@ -115,7 +123,10 @@ export function ThumbnailStrip({ images, usedCount, onReorder, onRemove, onAdd }
       {images.map((img, i) => {
         const unused = i >= usedCount
         const isSource = drag?.from === i
-        const isTarget = drag !== null && drag.over === i && drag.from !== i
+        // Highlight the tile at the insertion boundary (last tile for the end slot),
+        // but never when the drop would be a no-op
+        const isTarget = drag !== null && i === Math.min(drag.over, images.length - 1)
+          && dropIndex(drag.from, drag.over) !== drag.from
         return (
           <div
             key={img.id}

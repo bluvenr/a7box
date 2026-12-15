@@ -36,6 +36,7 @@ export default function ImageCollage() {
   const addFilesRef = useRef<(files: FileList | File[]) => void>(() => {})
   const imagesRef = useRef<CollageImage[]>([])
   imagesRef.current = images
+  const mountedRef = useRef(true)
 
   // Debounced settings drive the preview; export always uses the live values
   const debouncedSettings = useDebouncedValue(settings, 300)
@@ -44,7 +45,9 @@ export default function ImageCollage() {
 
   // Cleanup Object URLs and bitmaps on unmount
   useEffect(() => {
+    mountedRef.current = true
     return () => {
+      mountedRef.current = false
       imagesRef.current.forEach((img) => {
         URL.revokeObjectURL(img.url)
         img.bitmap.close()
@@ -73,6 +76,14 @@ export default function ImageCollage() {
     }
 
     if (newImages.length === 0) return
+    // Unmounted mid-decode (e.g. module disabled): release what we just created
+    if (!mountedRef.current) {
+      newImages.forEach((img) => {
+        URL.revokeObjectURL(img.url)
+        img.bitmap.close()
+      })
+      return
+    }
     setImages((prev) => [...newImages, ...prev])
     toast(t('modules.imageCollage.ui.toastAdded', { count: newImages.length, defaultValue: 'Added {{count}} images' }))
   }, [toast, t])
@@ -131,6 +142,13 @@ export default function ImageCollage() {
     if (!e.dataTransfer.types.includes('Files')) return
     e.preventDefault()
     setIsDragging(true)
+  }, [])
+
+  // dragleave also fires when entering a child element — ignore those so the
+  // overlay does not flicker while the pointer moves across the drop area
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    if (e.relatedTarget && e.currentTarget.contains(e.relatedTarget as Node)) return
+    setIsDragging(false)
   }, [])
 
   const handleDrop = useCallback((e: React.DragEvent) => {
@@ -218,7 +236,7 @@ export default function ImageCollage() {
               isDragging ? 'border-primary bg-primary/5' : 'border-border-subtle hover:border-border-base hover:bg-bg-elevated/50'
             }`}
             onDragOver={handleDragOver}
-            onDragLeave={() => setIsDragging(false)}
+            onDragLeave={handleDragLeave}
             onDrop={handleDrop}
             onClick={() => fileInputRef.current?.click()}
           >
@@ -284,7 +302,7 @@ export default function ImageCollage() {
           <div
             className="relative flex flex-1 overflow-hidden"
             onDragOver={handleDragOver}
-            onDragLeave={() => setIsDragging(false)}
+            onDragLeave={handleDragLeave}
             onDrop={handleDrop}
           >
             {/* Drag overlay */}

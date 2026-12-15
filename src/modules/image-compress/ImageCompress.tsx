@@ -1,9 +1,9 @@
 /**
  * Image Compress Main Component
- * Drag & drop image compression with quality slider and format conversion
+ * Drag & drop image compression with resize modes, quality slider and format conversion
  */
 
-import { useState, useCallback, useRef, useEffect } from 'react'
+import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Upload, Download, X, ImageDown, RotateCcw, AlertCircle, Shield, Layers, RefreshCw, SlidersHorizontal, MousePointerClick } from 'lucide-react'
 import imageCompression from 'browser-image-compression'
@@ -11,8 +11,9 @@ import { useToast } from '../../components/Toast'
 import { usePageActive } from '../../app/layouts/CachedOutlet'
 import { isTauri } from '../../shared/utils'
 import {
-  type OutputFormat, type CompressedImage,
-  FORMAT_OPTIONS, MAX_SIZE_OPTIONS, formatBytes, savingsPercent,
+  type OutputFormat, type CompressedImage, type ResizeMode, type ResizeSettings,
+  FORMAT_OPTIONS, MAX_SIZE_OPTIONS, RESIZE_MODES, SIZE_PRESETS,
+  formatBytes, savingsPercent, resolveTargetSize,
   _POLL_MS, _enqueueFiles, _setFileBufferFlushFn, _cleanupFileBuffer,
   isRecentlyConsumed,
 } from './utils'
@@ -28,7 +29,14 @@ export default function ImageCompress() {
   pageActiveRef.current = pageActive
   const [images, setImages] = useState<CompressedImage[]>([])
   const [quality, setQuality] = useState(70)
-  const [maxWidth, setMaxWidth] = useState(1920)
+  const [resizeMode, setResizeMode] = useState<ResizeMode>('max')
+  const [maxW, setMaxW] = useState(1920)
+  const [maxH, setMaxH] = useState(1920)
+  const [exactW, setExactW] = useState(800)
+  const [exactH, setExactH] = useState(600)
+  const [aspectLock, setAspectLock] = useState(true)
+  const [percent, setPercent] = useState(50)
+  const [allowUpscale, setAllowUpscale] = useState(false)
   const [outputFormat, setOutputFormat] = useState<OutputFormat>('original')
   const [isDragging, setIsDragging] = useState(false)
   const [maxSizeMB, setMaxSizeMB] = useState(9999)
@@ -38,7 +46,11 @@ export default function ImageCompress() {
   const [previewImage, setPreviewImage] = useState<CompressedImage | null>(null)
 
   // ── Detect parameter changes ──
-  const paramsSnapshot = JSON.stringify({ quality, maxWidth, maxSizeMB, outputFormat })
+  const resizeSettings = useMemo<ResizeSettings>(
+    () => ({ mode: resizeMode, maxW, maxH, exactW, exactH, aspectLock, percent, allowUpscale }),
+    [resizeMode, maxW, maxH, exactW, exactH, aspectLock, percent, allowUpscale]
+  )
+  const paramsSnapshot = JSON.stringify({ quality, resizeSettings, maxSizeMB, outputFormat })
   const lastCompressedParamsRef = useRef<string | null>(null)
   const paramsChanged = images.some((i) => i.status === 'done') && lastCompressedParamsRef.current !== null && lastCompressedParamsRef.current !== paramsSnapshot
 
@@ -55,34 +67,91 @@ export default function ImageCompress() {
     }
   }, [])
 
-  /** Compress a single image */
+  /** Compress (and optionally resize) a single image */
   const compressImage = useCallback(
     async (img: CompressedImage): Promise<CompressedImage> => {
       try {
-        const options: Parameters<typeof imageCompression>[1] = {
-          maxSizeMB: maxSizeMB,
-          maxWidthOrHeight: maxWidth,
-          useWebWorker: true,
-          initialQuality: quality / 100,
+        const mimeMap: Record<string, string> = {
+          jpeg: 'image/jpeg',
+          png: 'image/png',
+          webp: 'image/webp',
         }
+        const fileType = outputFormat !== 'original' ? mimeMap[outputFormat] : undefined
 
-        if (outputFormat !== 'original') {
-          const mimeMap: Record<string, string> = {
-            jpeg: 'image/jpeg',
-            png: 'image/png',
-            webp: 'image/webp',
+        // Decode once for source dimensions; reuse as the draw source when resizing.
+        // Fall back to the library-only path if decoding fails (e.g. unsupported SVG).
+        let bitmap: ImageBitmap | null = null
+        if (resizeSettings.mode !== 'off') {
+          try { bitmap = await createImageBitmap(img.originalFile) } catch { bitmap = null }
+        }
+        const target = bitmap ? resolveTargetSize(bitmap.width, bitmap.height, resizeSettings) : null
+
+        let blob: Blob
+        let outWidth: number | undefined
+        let outHeight: number | undefined
+
+        if (bitmap && target) {
+          // Canvas resize stage (the library only supports a single max-edge constraint)
+          const canvas = document.createElement('canvas')
+          canvas.width = target.w
+          canvas.height = target.h
+          const ctx = canvas.getContext('2d')!
+          const mime = fileType ?? (img.originalFile.type || 'image/png')
+          if (mime === 'image/jpeg') {
+            // JPEG has no alpha — fill white before drawing
+            ctx.fillStyle = '#ffffff'
+            ctx.fillRect(0, 0, target.w, target.h)
           }
-          options.fileType = mimeMap[outputFormat]
+          ctx.imageSmoothingEnabled = true
+          ctx.imageSmoothingQuality = 'high'
+          ctx.drawImage(bitmap, 0, 0, target.w, target.h)
+          bitmap.close()
+          bitmap = null
+
+          const resized = await new Promise<Blob>((resolve, reject) => {
+            canvas.toBlob(
+              (b) => (b ? resolve(b) : reject(new Error('Canvas export failed'))),
+              mime,
+              mime === 'image/png' ? undefined : quality / 100
+            )
+          })
+
+          if (maxSizeMB < 9999) {
+            // Size target set: let the library iterate quality on the resized blob
+            const resizedFile = new File([resized], img.originalFile.name, { type: mime })
+            blob = await imageCompression(resizedFile, {
+              maxSizeMB,
+              maxWidthOrHeight: 99999,
+              useWebWorker: true,
+              initialQuality: quality / 100,
+              ...(fileType ? { fileType } : {}),
+            })
+          } else {
+            // No size target: use the canvas blob directly to avoid double encoding
+            blob = resized
+          }
+          outWidth = target.w
+          outHeight = target.h
+        } else {
+          bitmap?.close()
+          // No resize needed — existing library path
+          blob = await imageCompression(img.originalFile, {
+            maxSizeMB,
+            maxWidthOrHeight: 99999,
+            useWebWorker: true,
+            initialQuality: quality / 100,
+            ...(fileType ? { fileType } : {}),
+          })
         }
 
-        const compressedFile = await imageCompression(img.originalFile, options)
-        const compressedUrl = URL.createObjectURL(compressedFile)
-
+        const compressedUrl = URL.createObjectURL(blob)
         return {
           ...img,
-          compressedBlob: compressedFile,
+          compressedBlob: blob,
           compressedUrl,
-          compressedSize: compressedFile.size,
+          compressedSize: blob.size,
+          outWidth,
+          outHeight,
           status: 'done',
         }
       } catch (e) {
@@ -93,7 +162,7 @@ export default function ImageCompress() {
         }
       }
     },
-    [quality, maxWidth, outputFormat, maxSizeMB]
+    [quality, resizeSettings, outputFormat, maxSizeMB]
   )
 
   /** Add files and start compression */
@@ -126,9 +195,9 @@ export default function ImageCompress() {
 
       const successCount = compressed.filter((c) => c.status === 'done').length
       toast(t('modules.imageCompress.ui.toastCompressed', { success: successCount, total: compressed.length }))
-      lastCompressedParamsRef.current = JSON.stringify({ quality, maxWidth, maxSizeMB, outputFormat })
+      lastCompressedParamsRef.current = paramsSnapshot
     },
-    [compressImage, toast]
+    [compressImage, toast, paramsSnapshot]
   )
 
   addFilesRef.current = addFiles
@@ -260,13 +329,19 @@ export default function ImageCompress() {
     })
   }, [])
 
-  const downloadImage = useCallback(async (img: CompressedImage) => {
-    if (!img.compressedBlob) return
+  /** Export filename: dimension suffix when resized, otherwise "_compressed" */
+  const outputName = useCallback((img: CompressedImage) => {
     const ext = outputFormat === 'original'
       ? img.originalFile.name.split('.').pop() ?? 'png'
       : outputFormat
     const baseName = img.originalFile.name.replace(/\.[^.]+$/, '')
-    const defaultFilename = `${baseName}_compressed.${ext}`
+    const suffix = img.outWidth && img.outHeight ? `${img.outWidth}x${img.outHeight}` : 'compressed'
+    return `${baseName}_${suffix}.${ext}`
+  }, [outputFormat])
+
+  const downloadImage = useCallback(async (img: CompressedImage) => {
+    if (!img.compressedBlob) return
+    const defaultFilename = outputName(img)
 
     if (isTauri()) {
       try {
@@ -287,7 +362,7 @@ export default function ImageCompress() {
     a.href = img.compressedUrl
     a.download = defaultFilename
     a.click()
-  }, [outputFormat, toast, t])
+  }, [outputName, toast, t])
 
   const downloadAll = useCallback(async () => {
     const doneImgs = images.filter((i) => i.status === 'done')
@@ -301,12 +376,8 @@ export default function ImageCompress() {
         if (!dir) return
         for (const img of doneImgs) {
           if (!img.compressedBlob) continue
-          const ext = outputFormat === 'original'
-            ? img.originalFile.name.split('.').pop() ?? 'png'
-            : outputFormat
-          const baseName = img.originalFile.name.replace(/\.[^.]+$/, '')
           const data = new Uint8Array(await img.compressedBlob.arrayBuffer())
-          await writeFile(`${dir}/${baseName}_compressed.${ext}`, data)
+          await writeFile(`${dir}/${outputName(img)}`, data)
         }
         toast(t('modules.imageCompress.ui.toastDownloading'))
         return
@@ -315,7 +386,7 @@ export default function ImageCompress() {
 
     doneImgs.forEach((img) => downloadImage(img))
     toast(t('modules.imageCompress.ui.toastDownloading'))
-  }, [images, outputFormat, downloadImage, toast, t])
+  }, [images, outputName, downloadImage, toast, t])
 
   const clearAll = useCallback(() => {
     images.forEach((img) => {
@@ -326,12 +397,12 @@ export default function ImageCompress() {
   }, [images])
 
   const recompressAll = useCallback(async () => {
-    lastCompressedParamsRef.current = JSON.stringify({ quality, maxWidth, maxSizeMB, outputFormat })
+    lastCompressedParamsRef.current = paramsSnapshot
 
     const pending = images.filter((i) => i.status !== 'pending' && i.status !== 'compressing')
     const reset = pending.map((img) => {
       if (img.compressedUrl) URL.revokeObjectURL(img.compressedUrl)
-      return { ...img, compressedBlob: null, compressedUrl: null, compressedSize: null, status: 'compressing' as const }
+      return { ...img, compressedBlob: null, compressedUrl: null, compressedSize: null, outWidth: undefined, outHeight: undefined, status: 'compressing' as const }
     })
     setImages((prev) => {
       const map = new Map(prev.map((p) => [p.id, p]))
@@ -346,7 +417,7 @@ export default function ImageCompress() {
       })
     )
     toast(t('modules.imageCompress.ui.toastRecompressed'))
-  }, [images, compressImage, toast, quality, maxWidth, maxSizeMB, outputFormat])
+  }, [images, compressImage, toast, paramsSnapshot])
 
   const doneImages = images.filter((i) => i.status === 'done')
   const activeImages = images.filter((i) => i.status === 'pending' || i.status === 'compressing')
@@ -355,6 +426,15 @@ export default function ImageCompress() {
 
   const batchTotal = activeImages.length + doneImages.length
   const isBatchCompressing = activeImages.length > 1
+
+  // Compact resize summary for the empty-state default settings hint
+  const resizeSummary = resizeMode === 'off'
+    ? t('modules.imageCompress.ui.resizeOff')
+    : resizeMode === 'max'
+      ? `${maxW > 0 ? maxW : '∞'}×${maxH > 0 ? maxH : '∞'}px`
+      : resizeMode === 'exact'
+        ? `${exactW}×${aspectLock ? t('modules.imageCompress.ui.auto') : exactH}px`
+        : `${percent}%`
 
   return (
     <div className="relative flex h-full flex-col">
@@ -394,7 +474,7 @@ export default function ImageCompress() {
           </p>
           {images.length === 0 && (
             <p className="mt-4 rounded-md bg-bg-hover/60 px-3 py-1.5 text-[11px] text-text-muted">
-              {t('modules.imageCompress.ui.defaultSettingsPrefix')}{outputFormat === 'original' ? t('modules.imageCompress.ui.formatOriginal') : outputFormat.toUpperCase()} · {t('modules.imageCompress.ui.qualityLabel')} {quality}% · {t('modules.imageCompress.ui.maxWidthLabel')} {maxWidth === 0 ? t('modules.imageCompress.ui.widthOriginal') : `${maxWidth}px`}
+              {t('modules.imageCompress.ui.defaultSettingsPrefix')}{outputFormat === 'original' ? t('modules.imageCompress.ui.formatOriginal') : outputFormat.toUpperCase()} · {t('modules.imageCompress.ui.qualityLabel')} {quality}% · {t('modules.imageCompress.ui.resizeLabel')} {resizeSummary}
             </p>
           )}
           <input
@@ -421,20 +501,101 @@ export default function ImageCompress() {
           </div>
 
           <div className="flex items-center gap-2">
-            <label className="text-xs text-text-secondary">{t('modules.imageCompress.ui.maxWidthLabel')}</label>
+            <label className="text-xs text-text-secondary">{t('modules.imageCompress.ui.resizeLabel')}</label>
             <select
-              value={maxWidth}
-              onChange={(e) => setMaxWidth(parseInt(e.target.value))}
+              value={resizeMode}
+              onChange={(e) => setResizeMode(e.target.value as ResizeMode)}
               className="rounded border border-border-base bg-bg-base px-2 py-1 text-xs text-text-primary focus:border-border-focus focus:outline-none cursor-pointer"
             >
-              <option value={9999}>{t('modules.imageCompress.ui.widthOriginal')}</option>
-              <option value={3840}>3840px</option>
-              <option value={1920}>1920px</option>
-              <option value={1280}>1280px</option>
-              <option value={800}>800px</option>
-              <option value={400}>400px</option>
+              {RESIZE_MODES.map((m) => (
+                <option key={m.value} value={m.value}>{t(m.labelKey)}</option>
+              ))}
             </select>
           </div>
+
+          {resizeMode === 'max' && (
+            <div className="flex items-center gap-1.5">
+              <input
+                type="number" min={0} value={maxW || ''}
+                placeholder={t('modules.imageCompress.ui.unlimited')}
+                title={t('modules.imageCompress.ui.maxW')}
+                onChange={(e) => setMaxW(Math.max(0, parseInt(e.target.value) || 0))}
+                className="w-16 rounded border border-border-base bg-bg-base px-2 py-1 text-xs text-text-primary focus:border-border-focus focus:outline-none"
+              />
+              <span className="text-xs text-text-disabled">×</span>
+              <input
+                type="number" min={0} value={maxH || ''}
+                placeholder={t('modules.imageCompress.ui.unlimited')}
+                title={t('modules.imageCompress.ui.maxH')}
+                onChange={(e) => setMaxH(Math.max(0, parseInt(e.target.value) || 0))}
+                className="w-16 rounded border border-border-base bg-bg-base px-2 py-1 text-xs text-text-primary focus:border-border-focus focus:outline-none"
+              />
+              <span className="text-xs text-text-muted">px</span>
+              <div className="ml-1 flex items-center gap-1">
+                {SIZE_PRESETS.map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => { setMaxW(p); setMaxH(p) }}
+                    className={`cursor-pointer rounded px-1.5 py-0.5 text-[10px] transition-colors ${
+                      maxW === p && maxH === p
+                        ? 'bg-primary/10 text-primary'
+                        : 'bg-bg-hover/60 text-text-muted hover:text-text-secondary'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {resizeMode === 'exact' && (
+            <div className="flex items-center gap-1.5">
+              <input
+                type="number" min={1} value={exactW || ''}
+                title={t('modules.imageCompress.ui.exactWidth')}
+                onChange={(e) => setExactW(Math.max(0, parseInt(e.target.value) || 0))}
+                className="w-16 rounded border border-border-base bg-bg-base px-2 py-1 text-xs text-text-primary focus:border-border-focus focus:outline-none"
+              />
+              <span className="text-xs text-text-disabled">×</span>
+              {aspectLock ? (
+                <span className="w-16 rounded border border-border-subtle bg-bg-hover/40 px-2 py-1 text-center text-xs text-text-muted">
+                  {t('modules.imageCompress.ui.auto')}
+                </span>
+              ) : (
+                <input
+                  type="number" min={1} value={exactH || ''}
+                  title={t('modules.imageCompress.ui.exactHeight')}
+                  onChange={(e) => setExactH(Math.max(0, parseInt(e.target.value) || 0))}
+                  className="w-16 rounded border border-border-base bg-bg-base px-2 py-1 text-xs text-text-primary focus:border-border-focus focus:outline-none"
+                />
+              )}
+              <span className="text-xs text-text-muted">px</span>
+              <label className="ml-1 flex cursor-pointer items-center gap-1 text-xs text-text-secondary">
+                <input type="checkbox" checked={aspectLock} onChange={(e) => setAspectLock(e.target.checked)} />
+                {t('modules.imageCompress.ui.aspectLock')}
+              </label>
+            </div>
+          )}
+
+          {resizeMode === 'percent' && (
+            <div className="flex items-center gap-1.5">
+              <input
+                type="number" min={1} max={400} value={percent || ''}
+                title={t('modules.imageCompress.ui.percentLabel')}
+                onChange={(e) => setPercent(Math.min(400, Math.max(0, parseInt(e.target.value) || 0)))}
+                className="w-16 rounded border border-border-base bg-bg-base px-2 py-1 text-xs text-text-primary focus:border-border-focus focus:outline-none"
+              />
+              <span className="text-xs text-text-muted">%</span>
+            </div>
+          )}
+
+          {resizeMode !== 'off' && (
+            <label className="flex cursor-pointer items-center gap-1 text-xs text-text-secondary">
+              <input type="checkbox" checked={allowUpscale} onChange={(e) => setAllowUpscale(e.target.checked)} />
+              {t('modules.imageCompress.ui.allowUpscale')}
+            </label>
+          )}
 
           <div className="flex items-center gap-2">
             <label className="text-xs text-text-secondary">{t('modules.imageCompress.ui.maxSizeLabel')}</label>

@@ -416,15 +416,27 @@
     },
     "imageCompress": {
       "name": "图片压缩",
-      "description": "图片压缩与格式转换，支持画质调节",
+      "description": "图片压缩、缩放与格式转换，支持画质调节",
       "commands": {
         "open": "图片压缩",
-        "openDesc": "压缩和转换图片"
+        "openDesc": "压缩、缩放和转换图片"
       },
       "ui": {
         "qualityLabel": "质量",
-        "maxWidthLabel": "最大宽度",
-        "widthOriginal": "原始",
+        "resizeLabel": "缩放",
+        "resizeOff": "关闭",
+        "resizeMax": "最大宽高",
+        "resizeExact": "精确尺寸",
+        "resizePercent": "百分比",
+        "maxW": "最大宽",
+        "maxH": "最大高",
+        "exactWidth": "宽度",
+        "exactHeight": "高度",
+        "aspectLock": "锁定比例",
+        "auto": "自动",
+        "percentLabel": "缩放比例",
+        "allowUpscale": "允许放大",
+        "unlimited": "不限",
         "formatLabel": "格式",
         "formatOriginal": "原始",
         "maxSizeLabel": "最大尺寸",
@@ -456,7 +468,7 @@
         "featureFormatTitle": "格式互转",
         "featureFormatDesc": "支持 PNG、JPEG、WebP 格式互转，灵活适配不同场景",
         "featureControlTitle": "精细调控",
-        "featureControlDesc": "质量、最大宽度、最大尺寸多维可调，压缩效果实时可见",
+        "featureControlDesc": "质量、缩放（最大宽高/精确尺寸/百分比）、目标体积多维可调，效果实时可见",
         "rightClickHint": "在文件夹中右键图片，选择「用 A7Box 压缩图片」可快速导入"
       }
     },

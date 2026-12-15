@@ -47,6 +47,10 @@ export function ImageCard({ img, onRemove, onDownload, onPreview }: Props) {
           {img.originalFile.name}
         </p>
 
+        {img.status === 'done' && img.outWidth && img.outHeight && (
+          <p className="mt-0.5 text-[10px] text-text-muted">{img.outWidth}×{img.outHeight}px</p>
+        )}
+
         {img.status === 'compressing' && (
           <p className="mt-1 text-xs text-text-muted animate-pulse">{t('modules.imageCompress.ui.statusCompressing')}</p>
         )}

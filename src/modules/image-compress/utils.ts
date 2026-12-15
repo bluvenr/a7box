@@ -4,6 +4,87 @@
 
 export type OutputFormat = 'original' | 'jpeg' | 'png' | 'webp'
 
+export type ResizeMode = 'off' | 'max' | 'exact' | 'percent'
+
+export interface ResizeSettings {
+  mode: ResizeMode
+  /** Max width in px, 0 = unlimited */
+  maxW: number
+  /** Max height in px, 0 = unlimited */
+  maxH: number
+  exactW: number
+  exactH: number
+  aspectLock: boolean
+  percent: number
+  allowUpscale: boolean
+}
+
+export const RESIZE_MODES: { value: ResizeMode; labelKey: string }[] = [
+  { value: 'off', labelKey: 'modules.imageCompress.ui.resizeOff' },
+  { value: 'max', labelKey: 'modules.imageCompress.ui.resizeMax' },
+  { value: 'exact', labelKey: 'modules.imageCompress.ui.resizeExact' },
+  { value: 'percent', labelKey: 'modules.imageCompress.ui.resizePercent' },
+]
+
+/** Quick presets for max mode (applied to both dimensions) */
+export const SIZE_PRESETS = [3840, 1920, 1280, 800, 400]
+
+/**
+ * Resolve the target pixel size for one image under the given resize settings.
+ * Returns null when no resize is needed (off / invalid input / already fits).
+ */
+export function resolveTargetSize(
+  srcW: number,
+  srcH: number,
+  s: ResizeSettings
+): { w: number; h: number } | null {
+  if (srcW <= 0 || srcH <= 0) return null
+
+  let w: number
+  let h: number
+
+  switch (s.mode) {
+    case 'off':
+      return null
+    case 'max': {
+      const sw = s.maxW > 0 ? s.maxW / srcW : Infinity
+      const sh = s.maxH > 0 ? s.maxH / srcH : Infinity
+      let scale = Math.min(sw, sh)
+      if (!s.allowUpscale) scale = Math.min(scale, 1)
+      if (scale === 1) return null
+      w = Math.max(1, Math.round(srcW * scale))
+      h = Math.max(1, Math.round(srcH * scale))
+      break
+    }
+    case 'exact': {
+      if (s.exactW <= 0) return null
+      if (s.aspectLock) {
+        let scale = s.exactW / srcW
+        if (!s.allowUpscale) scale = Math.min(scale, 1)
+        w = Math.max(1, Math.round(srcW * scale))
+        h = Math.max(1, Math.round(srcH * scale))
+      } else {
+        if (s.exactH <= 0) return null
+        w = s.allowUpscale ? s.exactW : Math.min(s.exactW, srcW)
+        h = s.allowUpscale ? s.exactH : Math.min(s.exactH, srcH)
+      }
+      break
+    }
+    case 'percent': {
+      if (s.percent <= 0) return null
+      let scale = s.percent / 100
+      if (!s.allowUpscale) scale = Math.min(scale, 1)
+      if (scale === 1) return null
+      w = Math.max(1, Math.round(srcW * scale))
+      h = Math.max(1, Math.round(srcH * scale))
+      break
+    }
+  }
+
+  if (w === srcW && h === srcH) return null
+  return { w, h }
+}
+
 export interface CompressedImage {
   id: string
   originalFile: File
@@ -12,6 +93,9 @@ export interface CompressedImage {
   compressedBlob: Blob | null
   compressedUrl: string | null
   compressedSize: number | null
+  /** Output pixel size when a resize was applied */
+  outWidth?: number
+  outHeight?: number
   status: 'pending' | 'compressing' | 'done' | 'error'
   error?: string
 }

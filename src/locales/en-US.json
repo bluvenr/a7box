@@ -416,15 +416,27 @@
     },
     "imageCompress": {
       "name": "Image Compress",
-      "description": "Compress and convert images with quality control",
+      "description": "Compress, resize and convert images with quality control",
       "commands": {
         "open": "Image Compress",
-        "openDesc": "Compress and convert images"
+        "openDesc": "Compress, resize and convert images"
       },
       "ui": {
         "qualityLabel": "Quality",
-        "maxWidthLabel": "Max Width",
-        "widthOriginal": "Original",
+        "resizeLabel": "Resize",
+        "resizeOff": "Off",
+        "resizeMax": "Max W×H",
+        "resizeExact": "Exact size",
+        "resizePercent": "Percentage",
+        "maxW": "Max width",
+        "maxH": "Max height",
+        "exactWidth": "Width",
+        "exactHeight": "Height",
+        "aspectLock": "Lock aspect ratio",
+        "auto": "Auto",
+        "percentLabel": "Scale",
+        "allowUpscale": "Allow upscale",
+        "unlimited": "None",
         "formatLabel": "Format",
         "formatOriginal": "Original",
         "maxSizeLabel": "Max Size",
@@ -456,7 +468,7 @@
         "featureFormatTitle": "Format Conversion",
         "featureFormatDesc": "Convert between PNG, JPEG, and WebP formats for any use case",
         "featureControlTitle": "Fine-grained Control",
-        "featureControlDesc": "Adjust quality, max width, and max size with real-time preview",
+        "featureControlDesc": "Adjust quality, resize (max W×H / exact size / percentage) and target size with real-time preview",
         "rightClickHint": "Right-click images in Explorer → \"Compress Image with A7Box\" for quick import"
       }
     },

@@ -97,7 +97,7 @@ In an era where every app wants your data, A7Box respects a simple principle: **
 | **Image Compress** | Browser-side compression with resize (max W×H / exact size / percent, aspect lock), quality and format control |
 | **Image Convert** | Convert between PNG, JPG, WebP and ICO formats |
 | **Image Watermark** | Add text, logo or timestamp watermarks with tiling, rotation & batch export |
-| **Image Collage** | Combine images into grid layouts (auto grid + classic templates) or seamless vertical/horizontal strips |
+| **Image Collage** | Combine images into grid layouts (auto grid + classic templates) or seamless vertical/horizontal strips — drag to reorder, optional output long-edge cap |
 | **QR Code** | Generate QR codes from text/URL and decode from images |
 
 **Content & Documents**

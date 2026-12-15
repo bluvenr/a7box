@@ -313,7 +313,7 @@ const TOOLS_I18N = {
       { icon: 'imgcompress', name: 'Image Compress', desc: 'Compress & resize — max W×H, exact size, percent, aspect lock' },
       { icon: 'imgconvert', name: 'Image Convert', desc: 'PNG ↔ JPG ↔ WebP ↔ ICO' },
       { icon: 'watermark', name: 'Image Watermark', desc: 'Text / logo / timestamp, tiling & batch' },
-      { icon: 'collage', name: 'Image Collage', desc: 'Grid templates & seamless vertical/horizontal strips' },
+      { icon: 'collage', name: 'Image Collage', desc: 'Grid templates & seamless strips — drag reorder, size cap' },
       { icon: 'qrcode', name: 'QR Code', desc: 'Generate from text/URL, decode' },
     ]},
     { category: 'Content & Documents', tools: [
@@ -352,7 +352,7 @@ const TOOLS_I18N = {
       { icon: 'imgcompress', name: '图片压缩', desc: '压缩与缩放：最大宽高/精确尺寸/百分比，锁定比例' },
       { icon: 'imgconvert', name: '图片转换', desc: 'PNG ↔ JPG ↔ WebP ↔ ICO' },
       { icon: 'watermark', name: '图片水印', desc: '文字/Logo/时间戳，平铺与批量导出' },
-      { icon: 'collage', name: '图片拼接', desc: '网格模板拼图，竖/横无缝长图' },
+      { icon: 'collage', name: '图片拼接', desc: '网格模板拼图，竖/横无缝长图，拖拽排序/限尺寸' },
       { icon: 'qrcode', name: '二维码', desc: '文本/URL 生成，图片解码' },
     ]},
     { category: '内容与文档', tools: [
